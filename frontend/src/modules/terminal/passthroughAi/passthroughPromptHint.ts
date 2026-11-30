@@ -57,11 +57,11 @@ export function clearPassthroughPromptHint(sessionId: string): void {
 
 /** 当前屏幕行是否适合显示灰色占位（空提示符、尚无 PTY 回显正文） */
 /**
- * 不再把灰色占位叠在真实 shell 提示符行上：占位会挡住或看起来像命令正文。
- * 资格判断仍保留，便于以后改成非叠加提示。
+ * 正常连接后、有真实 shell 主提示符且行缓冲为空时显示（跟在 prompt 后做 ghost）。
+ * 空终端（prompt 还没打印出来）不显示，避免漂在左上角。
  */
 export function shouldPaintPassthroughPromptHint(): boolean {
-  return false;
+  return true;
 }
 
 export function passthroughPromptHintEligibleScreenLine(screenLine: string): boolean {
@@ -188,8 +188,10 @@ export function syncPassthroughPromptHint(
     return;
   }
 
+  // 必须已有真实空提示符（如 root@cszn:~#）；# 后无空格也算。
+  // 路径点击 cd 等 PTY 回显、用户打字后提示符后有正文时不再显示。
+  // 空终端（prompt 还没出来）也不显示，避免灰字漂在左上角。
   const screenLine = readActiveTerminalLine(term);
-  // 必须已有真实空提示符；路径点击 cd 等 PTY 回显后提示符后会有命令正文
   if (!passthroughPromptHintEligibleScreenLine(screenLine)) {
     clearPassthroughPromptHint(sessionId);
     return;

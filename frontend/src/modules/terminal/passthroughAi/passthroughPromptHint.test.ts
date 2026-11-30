@@ -25,11 +25,17 @@ describe("passthroughPromptHintEligibleScreenLine", () => {
   it("普通输出行不显示", () => {
     expect(passthroughPromptHintEligibleScreenLine("total 128")).toBe(false);
   });
+
+  it("空终端（prompt 还没出来）不显示", () => {
+    expect(passthroughPromptHintEligibleScreenLine("")).toBe(false);
+    expect(passthroughPromptHintEligibleScreenLine("   ")).toBe(false);
+  });
 });
 
 describe("shouldPaintPassthroughPromptHint", () => {
-  it("does not overlay ghost placeholder text on a live shell prompt", () => {
-    expect(shouldPaintPassthroughPromptHint()).toBe(false);
+  it("正常连接后有空提示符时允许显示", () => {
+    expect(shouldPaintPassthroughPromptHint()).toBe(true);
+    // 资格仍由空提示符行决定：有 prompt 才显示，空屏不显示
     expect(passthroughPromptHintEligibleScreenLine("root@host:~# ")).toBe(true);
   });
 });
