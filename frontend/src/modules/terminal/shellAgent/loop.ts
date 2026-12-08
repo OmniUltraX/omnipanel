@@ -20,11 +20,13 @@ import { getResolvedAiThread } from "../aiThreadBridge";
 import { waitForTerminalOutputIdle } from "../terminalOutputTap";
 import { looksLikePowerShellProgressText } from "../terminalOutputText";
 import { getXterm } from "../xtermRegistry";
+import { isPowerShellSession } from "../shellSessionKind";
 import { useTerminalUiStore } from "../terminalUiStore";
 import {
   archiveActiveInlineCard,
   beginShellAgentCard,
   cardsBottomLine,
+  inputLineAfterCard,
   clearShellAgentGeometry,
   clearReanchorPtySync,
   consumeReanchorPtySync,
@@ -64,6 +66,8 @@ import {
   currentTurnThinkingText,
   scopeThreadToQuery,
 } from "./threadTurnText";
+
+export { isPowerShellSession };
 
 /**
  * 方案 C：直通 AI 表现层（decoration / 占位 / 内存态）随 xterm 易失；
@@ -137,15 +141,6 @@ function bufferHasUsablePromptBelowCard(sessionId: string): boolean {
     // ignore
   }
   return false;
-}
-
-/** 当前会话是否为 PowerShell / pwsh（含 shellSpec） */
-export function isPowerShellSession(sessionId: string): boolean {
-  const pane = findTerminalPane(sessionId);
-  const kind = pane?.shellSpec?.kind;
-  if (kind === "powershell" || kind === "powershell5") return true;
-  const label = (pane?.shellLabel ?? "").toLowerCase();
-  return /powershell|pwsh/.test(label);
 }
 
 /**
@@ -368,6 +363,33 @@ function syncXtermCursorToAbsLine(
   });
 }
 
+function cursorLineIsEmptyPrompt(term: NonNullable<ReturnType<typeof getXterm>>): boolean {
+  try {
+    const buf = term.buffer?.active;
+    if (!buf) return false;
+    const line = (buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? "").replace(
+      /\s+$/u,
+      "",
+    );
+    return lineLooksLikeShellPrompt(line) && !/^>>/.test(line);
+  } catch {
+    return false;
+  }
+}
+
+/** 空 PS> 就是钉卡点。再落到它下一行，提示符会留在卡上方。 */
+function cursorLineForPostExecCard(sessionId: string, lastContent: number): number {
+  try {
+    const line = (
+      getXterm(sessionId)?.buffer?.active?.getLine(lastContent)?.translateToString(true) ?? ""
+    ).replace(/\s+$/u, "");
+    if (lineLooksLikeShellPrompt(line) && !/^>>/.test(line)) return lastContent;
+  } catch {
+    // ignore
+  }
+  return lastContent + 1;
+}
+
 function ensurePromptTrailingSpace(prompt: string): string {
   const trimmed = prompt.replace(/\s+$/u, "");
   if (!trimmed) return "";
@@ -420,7 +442,15 @@ function paintPowerShellPromptIfMissing(sessionId: string): Promise<void> {
     const buf = term.buffer.active;
     const line = (buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? "")
       .replace(/\s+$/u, "");
-    if (lineLooksLikeShellPrompt(line)) return Promise.resolve();
+    if (lineLooksLikeShellPrompt(line)) {
+      // 同步光标时会带 `\r`，停在提示符行首。PSReadLine 从第 3 个字符起按提示符列重绘，
+      // 行首若先落下两个字符，中间就会空一截。本地把光标推到提示符末尾。
+      const want = prefix.length;
+      if ((buf.cursorX ?? 0) < want) {
+        return writeLocal(`\x1b[${want + 1}G`);
+      }
+      return Promise.resolve();
+    }
     const afterJunk = line.length > 0 ? writeLocal("\r\n") : Promise.resolve();
     return afterJunk.then(() => writeLocal(prefix));
   } catch {
@@ -449,26 +479,14 @@ function activeInlineCardBottom(sessionId: string): number | null {
   return cardsBottomLine(sessionId);
 }
 
-/** 卡下最后可输入行：优先空 PS>，否则内容下一行（pwd 输出之后） */
+/** 卡下最后可输入行：优先空 PS>。卡下还是空行时停在卡底，不再多空一行。 */
 function findLastInputLineBelowCard(sessionId: string): number | null {
   const bottom = activeInlineCardBottom(sessionId);
   const term = getXterm(sessionId);
   if (bottom == null || !term?.buffer?.active) return bottom;
   const buf = term.buffer.active;
   const end = Math.max(0, buf.length - 1);
-  let lastContent = bottom;
-  for (let y = end; y >= bottom; y -= 1) {
-    const line = (buf.getLine(y)?.translateToString(true) ?? "").replace(/\s+$/u, "");
-    if (line) {
-      lastContent = y;
-      break;
-    }
-  }
-  for (let y = end; y >= lastContent; y -= 1) {
-    const line = (buf.getLine(y)?.translateToString(true) ?? "").replace(/\s+$/u, "");
-    if (lineLooksLikeShellPrompt(line) && !/^>>/.test(line)) return y;
-  }
-  return Math.max(bottom, Math.min(end, lastContent + 1));
+  return inputLineAfterCard(bottom, end, (y) => buf.getLine(y)?.translateToString(true) ?? "");
 }
 
 const psCursorSyncing = new Set<string>();
@@ -487,11 +505,15 @@ async function ensurePowerShellInputCursor(sessionId: string): Promise<void> {
     const cursorAbs = () =>
       term.buffer.active.baseY + term.buffer.active.cursorY;
 
-    // 已在卡下（pwd 输出之后）：禁止上移，但可下移到最新内容之后
+    // 已在卡下（pwd 输出之后）：禁止上移，但可下移到最新内容之后。
+    // 不要在这里写 CSI 把光标拽回上一行：会和 PSReadLine 的焦点序列打架，问题行里出现 [I[O[I。
+    // 已经停在空 PS> 上就不要再往下推：再推一行，输入会从第 0 列开始，中间被列定位拉开。
     if (bottom != null && cursorAbs() >= bottom) {
-      const target = findLastInputLineBelowCard(sessionId);
-      if (target != null && target > cursorAbs()) {
-        await syncXtermCursorToAbsLine(sessionId, target, { downOnly: true });
+      if (!cursorLineIsEmptyPrompt(term)) {
+        const target = findLastInputLineBelowCard(sessionId);
+        if (target != null && target > cursorAbs()) {
+          await syncXtermCursorToAbsLine(sessionId, target, { downOnly: true });
+        }
       }
       await paintPowerShellPromptIfMissing(sessionId);
       blurShellAgentDomFocus();
@@ -665,7 +687,10 @@ async function waitForExecOutputStable(sessionId: string, isPs: boolean): Promis
       lastChange = Date.now();
     } else if (Date.now() - lastChange >= stableMs) {
       if (lastSeen != null) {
-        await syncXtermCursorToAbsLine(sessionId, lastSeen + 1);
+        await syncXtermCursorToAbsLine(
+          sessionId,
+          cursorLineForPostExecCard(sessionId, lastSeen),
+        );
       }
       if (cursorInsideActiveCard(sessionId)) {
         const geo = getShellAgentGeometry(sessionId);
@@ -1055,7 +1080,12 @@ function scheduleFinalCardAfterExec(
     if (isPs) {
       const last = findLastContentLineFromFloor(sessionId);
       if (last != null) {
-        await syncXtermCursorToAbsLine(sessionId, last + 1);
+        // 最后一行已是空 PS> 时必须停在这一行。再往下空一行，提示符会留在结果卡上面，
+        // 卡下再画一个 PS>，输入落到更下一行的第 0 列，第三个字符起就被列定位拉开。
+        await syncXtermCursorToAbsLine(
+          sessionId,
+          cursorLineForPostExecCard(sessionId, last),
+        );
       }
     }
     if (finalSettleGen.get(sessionId) !== gen) return;
@@ -1697,10 +1727,23 @@ export function notifyShellAgentAfterDisplayTools(sessionId: string): void {
   pushShellAgentDebugEvent("afterDisplayTools", "stay on strip");
 }
 
+function inlineBlockFailed(sessionId: string): boolean {
+  const blockId = useShellAgentStore.getState().get(sessionId)?.blockId;
+  if (!blockId) return false;
+  return useBlocksStore.getState().findBlockById(blockId)?.status === "failed";
+}
+
 /** 续写正文已到：有思考则冻成「思考完成」再另钉结果卡，禁止最后一轮被结果卡换肤吃掉 */
 export function notifyShellAgentPromoteToFinal(sessionId: string): void {
   postExecThinking.delete(sessionId);
   const geo = getShellAgentGeometry(sessionId);
+  // 请求失败时没有思考正文。同槽换成错误结果，禁止再 \r\n 出一张「思考完成」加一片空白。
+  if (inlineBlockFailed(sessionId)) {
+    if (geo?.cardKind === "thinking") {
+      setShellAgentCardKind(sessionId, "final");
+    }
+    return;
+  }
   if (geo?.cardKind === "thinking" && geo.decoration) {
     captureThinkingBeforeArchive(sessionId);
     if (getShellAgentThinkingFull(sessionId).trim()) {

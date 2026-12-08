@@ -464,11 +464,21 @@ fn spawn_key_helper() -> Result<String> {
             output.status.code().unwrap_or(-1)
         );
     }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if text.is_empty() {
-        bail!("WorkBuddy 解密程序没有返回保护密钥");
+    key_helper_payload(&String::from_utf8_lossy(&output.stdout))
+}
+
+fn key_helper_payload(stdout: &str) -> Result<String> {
+    let text = stdout.trim();
+    if text.starts_with('{') {
+        return Ok(text.to_string());
     }
-    Ok(text)
+    if let Some(index) = text.find('{') {
+        let slice = text[index..].trim();
+        if serde_json::from_str::<Value>(slice).is_ok() {
+            return Ok(slice.to_string());
+        }
+    }
+    bail!("WorkBuddy 解密程序没有返回保护密钥")
 }
 
 fn electron_path() -> Option<PathBuf> {
@@ -482,11 +492,35 @@ fn electron_path() -> Option<PathBuf> {
         }
     }
     let local = std::env::var("LOCALAPPDATA").ok()?;
-    let path = Path::new(&local)
-        .join("Programs")
-        .join("WorkBuddy")
-        .join("WorkBuddy.exe");
-    path.is_file().then_some(path)
+    let root = Path::new(&local).join("Programs").join("WorkBuddy");
+    if let Some(app) = newest_app_binary(&root.join("versions")) {
+        return Some(app);
+    }
+    let stub = root.join("WorkBuddy.exe");
+    stub.is_file().then_some(stub)
+}
+
+/// 5.12 起根目录的 `WorkBuddy.exe` 是启动器，`-e` 打不出保护密钥。真正的 Electron 在 `versions/<版本>/WorkBuddy-app.exe`。
+fn newest_app_binary(versions: &Path) -> Option<PathBuf> {
+    let mut best: Option<(Vec<u32>, PathBuf)> = None;
+    for entry in std::fs::read_dir(versions).ok()?.flatten() {
+        let path = entry.path().join("WorkBuddy-app.exe");
+        if !path.is_file() {
+            continue;
+        }
+        let rank = version_key(&entry.file_name().to_string_lossy());
+        if best.as_ref().is_none_or(|(current, _)| rank > *current) {
+            best = Some((rank, path));
+        }
+    }
+    best.map(|(_, path)| path)
+}
+
+fn version_key(name: &str) -> Vec<u32> {
+    name.split(|ch: char| !ch.is_ascii_digit())
+        .filter(|part| !part.is_empty())
+        .map(|part| part.parse().unwrap_or(0))
+        .collect()
 }
 
 fn cache_path() -> Option<PathBuf> {
@@ -1210,6 +1244,40 @@ use std::pin::Pin;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn version_key_orders_app_builds() {
+        assert!(version_key("5.12.2") > version_key("5.9.0"));
+        assert!(version_key("5.12.10") > version_key("5.12.2"));
+    }
+
+    #[test]
+    fn key_helper_ignores_launcher_logs() {
+        let payload = key_helper_payload(
+            "activation-log launch version=5.12.2\n{\"version\":1,\"atRestSecretKey\":\"abc\"}",
+        )
+        .unwrap();
+        assert!(payload.starts_with('{'));
+        assert!(key_helper_payload("activation-log only").is_err());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn installed_workbuddy_login_unseals() {
+        let Some(path) = auth_file_path() else {
+            return;
+        };
+        let text = std::fs::read_to_string(path).expect("读取登录文件");
+        if !text.contains("$wbEncrypted") {
+            return;
+        }
+        let credential = parse_auth_document(&text)
+            .expect("解开登录")
+            .expect("登录为空");
+        assert!(!credential.access_token.is_empty());
+        assert!(!credential.access_token.contains("$wbEncrypted"));
+        assert!(credential.expires_at_ms > now_ms());
+    }
 
     #[test]
     fn expiry_seconds_become_millis() {

@@ -20,8 +20,27 @@ export function applyUserDataToLineBuffer(
   let text = state.text;
   let reliable = state.reliable;
 
-  for (const ch of data) {
+  for (let i = 0; i < data.length; i++) {
+    const ch = data[i];
     const code = ch.charCodeAt(0);
+    // 焦点进出是 `\x1b[I` / `\x1b[O`。只丢掉 ESC 会把后面的 [I[O 拼进问题行。
+    if (code === 0x1b) {
+      const next = data[i + 1];
+      if (next === "[") {
+        let j = i + 2;
+        while (j < data.length && data.charCodeAt(j) < 0x40) j += 1;
+        if (j < data.length) {
+          i = j;
+          continue;
+        }
+      } else if (next === "O" && i + 2 < data.length) {
+        i += 2;
+        reliable = false;
+        continue;
+      }
+      reliable = false;
+      continue;
+    }
     if (ch === "\r" || ch === "\n") {
       text = "";
       continue;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { commands } from "@/ipc/bindings";
+import { useModuleVisibility } from "@/lib/moduleVisibility";
 import { LOCAL_TERMINAL_RESOURCE_ID } from "@/modules/terminal/paneResource";
 import { useSshStatsStore } from "@/stores/sshStatsStore";
 import { useSshHostStore, useHostOverview } from "@/stores/sshHostStore";
@@ -25,6 +26,9 @@ const LOCAL_PROCESS_POLL_MS = 60_000;
  */
 export function useLocalOverview(enabled: boolean) {
   const resourceId = LOCAL_TERMINAL_RESOURCE_ID;
+  const { active, suspended } = useModuleVisibility();
+  // 面板保活后仍挂着监控时，离开模块就停 5s/60s 轮询；store 里的上一帧留着。
+  const moduleShown = enabled && active && !suspended;
   const overview = useHostOverview(enabled ? resourceId : null);
   const setOverview = useSshHostStore((s) => s.setOverview);
   const stats = useSshStatsStore(
@@ -178,32 +182,32 @@ export function useLocalOverview(enabled: boolean) {
 
   // 初始加载
   useEffect(() => {
-    if (!enabled) return;
+    if (!moduleShown) return;
     const cachedStats =
       useSshStatsStore.getState().statsMap[LOCAL_TERMINAL_RESOURCE_ID] ?? null;
     const cachedOverview = useSshHostStore.getState().getSnapshot(resourceId).overview;
     const hasCache = cachedStats != null || cachedOverview.phase === "ready";
     setOverview(resourceId, { phase: hasCache ? "ready" : "loading" });
     void load({ silent: hasCache });
-  }, [enabled, resourceId, load, setOverview]);
+  }, [moduleShown, resourceId, load, setOverview]);
 
-  // 全局轮询：仅刷新系统指标
+  // 全局轮询：仅刷新系统指标。不可见时释放定时器，不把概览打成 loading。
   useEffect(() => {
-    if (!enabled) return;
+    if (!moduleShown) return;
     acquireOverviewPoller(resourceId, statsPollLoad, LOCAL_STATS_POLL_MS);
     return () => {
       releaseOverviewPoller(resourceId);
     };
-  }, [enabled, resourceId, statsPollLoad]);
+  }, [moduleShown, resourceId, statsPollLoad]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!moduleShown) return;
     updateOverviewLoader(resourceId, statsPollLoad, LOCAL_STATS_POLL_MS);
-  }, [enabled, resourceId, statsPollLoad]);
+  }, [moduleShown, resourceId, statsPollLoad]);
 
   // 进程列表单独低频刷新
   useEffect(() => {
-    if (!enabled) return;
+    if (!moduleShown) return;
     void load({ silent: true, processesOnly: true });
     const timer = window.setInterval(() => {
       void load({ silent: true, processesOnly: true });
@@ -211,7 +215,7 @@ export function useLocalOverview(enabled: boolean) {
     return () => {
       window.clearInterval(timer);
     };
-  }, [enabled, load, resourceId]);
+  }, [moduleShown, load, resourceId]);
 
   const refreshProcesses = useCallback(() => {
     void load({ silent: true, processesOnly: true });

@@ -29,6 +29,7 @@ import { useI18n } from "./i18n";
 import { LazyDatabasePanel } from "./routes/lazyModules";
 import { ModuleVisibilityProvider } from "./lib/moduleVisibility";
 import { startTerminalHistorySync } from "./modules/terminal/terminalHistorySync";
+import { preloadModuleStyles } from "./lib/preloadModuleStyles";
 import { useAiDrawerShortcut } from "./hooks/useAiDrawerShortcut";
 import { useSettingsShortcut } from "./hooks/useSettingsShortcut";
 import { useBottomWorkspaceShortcut } from "./hooks/useBottomWorkspaceShortcut";
@@ -184,6 +185,7 @@ function WorkspaceWindowBoot({ workspaceId }: WorkspaceWindowRootProps) {
           waitPersistHydrated(useTerminalStore),
           waitPersistHydrated(useWorkspaceStore),
           waitPersistHydrated(useSettingsStore),
+          preloadModuleStyles(),
         ]);
 
         await hydrateWorkspaceWindowFromHandoff(workspaceId);

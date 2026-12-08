@@ -2,6 +2,7 @@ import type { OverlayModuleKey } from "./routePanels";
 import { isOverlayModuleKey, OVERLAY_MODULE_KEYS } from "./routePanels";
 import { moduleKeyFromPath, MODULE_PATHS } from "./paths";
 import { ensureModuleLocale } from "../i18n/loadLocale";
+import { preloadModuleStyles } from "./preloadModuleStyles";
 import { useSettingsStore } from "../stores/settingsStore";
 
 type ModuleChunkLoader = () => Promise<unknown>;
@@ -152,6 +153,7 @@ export function scheduleNavHoverWarm(
 ): () => void {
   const key = overlayKeyFromNavPath(path);
   if (!key) return () => {};
+  void preloadModuleStyles();
   void preloadOverlayModuleChunk(key);
   void ensureModuleLocale(useSettingsStore.getState().locale, key, { notify: false });
   return () => {};
@@ -161,6 +163,7 @@ export function scheduleNavHoverWarm(
 export function scheduleNavPointerWarm(path: string): void {
   const key = overlayKeyFromNavPath(path);
   if (!key) return;
+  void preloadModuleStyles();
   void preloadOverlayModuleChunk(key);
   requestModuleShellWarm(key);
 }

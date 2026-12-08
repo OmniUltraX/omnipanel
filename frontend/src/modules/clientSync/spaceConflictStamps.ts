@@ -1,3 +1,5 @@
+const CREATED_NAMES = new Set(["createdat", "createdtime"]);
+
 const STAMP_NAMES = new Set([
   "updatedat",
   "updateat",
@@ -9,8 +11,16 @@ const STAMP_NAMES = new Set([
   "modifiedtime",
 ]);
 
+function fieldName(field: string): string {
+  return field.replace(/[_-]/g, "").toLowerCase();
+}
+
 export function isUpdateStampField(field: string): boolean {
-  return STAMP_NAMES.has(field.replace(/_/g, "").toLowerCase());
+  return STAMP_NAMES.has(fieldName(field));
+}
+
+export function isCreatedTimeField(field: string): boolean {
+  return CREATED_NAMES.has(fieldName(field));
 }
 
 function stampNumber(value: unknown): number | null {
@@ -38,10 +48,25 @@ export function stampOnlyDecision(current: string, saved: string): "current" | "
   const local = right as Record<string, unknown>;
   const fields = new Set([...Object.keys(cloud), ...Object.keys(local)]);
   let sawStampDiff = false;
+  let sawCreatedDiff = false;
   let cloudMax = Number.NEGATIVE_INFINITY;
   let localMax = Number.NEGATIVE_INFINITY;
+  let cloudCreated = Number.POSITIVE_INFINITY;
+  let localCreated = Number.POSITIVE_INFINITY;
   for (const field of fields) {
     const same = JSON.stringify(cloud[field] ?? null) === JSON.stringify(local[field] ?? null);
+    if (isCreatedTimeField(field)) {
+      const cloudStamp = stampNumber(cloud[field]);
+      const localStamp = stampNumber(local[field]);
+      if (cloudStamp == null && localStamp == null) {
+        if (!same) return null;
+        continue;
+      }
+      if (cloudStamp == null || localStamp == null || cloudStamp !== localStamp) sawCreatedDiff = true;
+      if (cloudStamp != null) cloudCreated = Math.min(cloudCreated, cloudStamp);
+      if (localStamp != null) localCreated = Math.min(localCreated, localStamp);
+      continue;
+    }
     if (!isUpdateStampField(field)) {
       if (!same) return null;
       continue;
@@ -56,6 +81,9 @@ export function stampOnlyDecision(current: string, saved: string): "current" | "
     if (cloudStamp != null) cloudMax = Math.max(cloudMax, cloudStamp);
     if (localStamp != null) localMax = Math.max(localMax, localStamp);
   }
-  if (!sawStampDiff) return null;
+  if (!sawStampDiff) {
+    if (!sawCreatedDiff) return null;
+    return localCreated < cloudCreated ? "saved" : "current";
+  }
   return localMax > cloudMax ? "saved" : "current";
 }

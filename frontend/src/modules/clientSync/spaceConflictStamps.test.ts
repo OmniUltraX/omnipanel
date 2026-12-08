@@ -15,10 +15,11 @@ describe("stampOnlyDecision", () => {
     expect(stampOnlyDecision(cloud, local)).toBeNull();
   });
 
-  it("createdAt 不算更新日期", () => {
+  it("createdAt 不算正文，留下较早的一边", () => {
     const cloud = JSON.stringify({ name: "default", createdAt: 2 });
     const local = JSON.stringify({ name: "default", createdAt: 1 });
-    expect(stampOnlyDecision(cloud, local)).toBeNull();
+    expect(stampOnlyDecision(cloud, local)).toBe("saved");
+    expect(stampOnlyDecision(local, cloud)).toBe("current");
     expect(isUpdateStampField("createdAt")).toBe(false);
     expect(isUpdateStampField("updated_at")).toBe(true);
   });

@@ -5,6 +5,8 @@
 //! 由 OmniPanel 执行并在下一轮把结果写回提示词。`get_mcp_tools` 只回工具定义。
 //! Cursor 自带的改文件不执行。幂等 ChatService 的追加请求目前不回包，不作为对话路径。
 //! token 只留在进程内存，不写回 Cursor 的数据库。
+//! Cursor 3.27 起把 access/refresh 存成 `cursor-safe-storage:v1:`。Windows 用
+//! `Local State` 里的 DPAPI 密钥解开 v10 密文，明文不落盘。
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -13,10 +15,12 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use aes_gcm::aead::Aead;
+use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
 use anyhow::Result;
 use async_trait::async_trait;
 use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use futures::{Stream, StreamExt};
 use reqwest::Client;
 use rusqlite::OpenFlags;
@@ -59,6 +63,9 @@ const MCP_PROVIDER: &str = "omnipanel";
 /// 长回答会把连接自己掐掉，报 `too_many_data_frames`。16MB 够装下一个默认窗口的 1 字节帧。
 const AGENT_DATA_FRAME_BUDGET: usize = 16 * 1024 * 1024;
 const AUTH_CLIENT_ID: &str = "KbZUR41cY7W6zRSdpSUJ7I7mLYBKOCmB";
+/// Cursor 3.27 `cursorAuthTokenStorageCodec` 的静止加密前缀。
+const CURSOR_SAFE_STORAGE_PREFIX: &str = "cursor-safe-storage:v1:";
+const OS_CRYPT_V10: &[u8] = b"v10";
 const FALLBACK_VERSION: &str = "2.6.22";
 
 struct Memory {
@@ -323,7 +330,13 @@ fn load_credential(slot: &mut Option<Credential>) -> Result<(), String> {
         *slot = None;
         return Ok(());
     };
+    let access = reveal_stored_secret(&access)?;
     let refresh = read_item(&conn, "cursorAuth/refreshToken")?.unwrap_or_default();
+    let refresh = if refresh.is_empty() {
+        refresh
+    } else {
+        reveal_stored_secret(&refresh)?
+    };
     let email = read_item(&conn, "cursorAuth/cachedEmail")?
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "Cursor".into());
@@ -341,6 +354,119 @@ fn load_credential(slot: &mut Option<Credential>) -> Result<(), String> {
         mac_machine_id,
     });
     Ok(())
+}
+
+fn reveal_stored_secret(value: &str) -> Result<String, String> {
+    let Some(payload) = value.strip_prefix(CURSOR_SAFE_STORAGE_PREFIX) else {
+        return Ok(value.to_string());
+    };
+    let plain = unseal_cursor_safe_storage(payload)?;
+    if plain.is_empty() {
+        return Err("Cursor 登录解开后是空的".into());
+    }
+    Ok(plain)
+}
+
+fn unseal_cursor_safe_storage(payload_b64: &str) -> Result<String, String> {
+    let raw = STANDARD
+        .decode(payload_b64.trim())
+        .map_err(|err| format!("Cursor 登录密文不是合法 base64: {err}"))?;
+    let plain = open_v10(&raw, &os_crypt_key()?)?;
+    String::from_utf8(plain).map_err(|_| "Cursor 登录解开后不是文本".into())
+}
+
+fn open_v10(raw: &[u8], key: &[u8]) -> Result<Vec<u8>, String> {
+    let Some(rest) = raw.strip_prefix(OS_CRYPT_V10) else {
+        return Err("Cursor 登录密文不是 v10 信封".into());
+    };
+    if rest.len() < 12 + 16 {
+        return Err("Cursor 登录密文太短".into());
+    }
+    let (nonce, body) = rest.split_at(12);
+    let cipher =
+        Aes256Gcm::new_from_slice(key).map_err(|_| "Cursor 本机密钥长度不对".to_string())?;
+    cipher
+        .decrypt(Nonce::from_slice(nonce), body)
+        .map_err(|_| "Cursor 登录密文无法解密".to_string())
+}
+
+#[cfg(windows)]
+fn os_crypt_key() -> Result<Vec<u8>, String> {
+    let path = cursor_local_state_path().ok_or("找不到 Cursor Local State，无法解开登录密文")?;
+    let text = std::fs::read_to_string(&path)
+        .map_err(|err| format!("无法读取 Cursor Local State: {err}"))?;
+    let document: Value = serde_json::from_str(&text)
+        .map_err(|err| format!("Cursor Local State 不是 JSON: {err}"))?;
+    let encoded = document
+        .pointer("/os_crypt/encrypted_key")
+        .and_then(|value| value.as_str())
+        .ok_or("Cursor Local State 里没有 os_crypt.encrypted_key")?;
+    let blob = STANDARD
+        .decode(encoded.trim())
+        .map_err(|err| format!("Cursor 本机密钥不是合法 base64: {err}"))?;
+    let Some(protected) = blob.strip_prefix(b"DPAPI") else {
+        let prefix = String::from_utf8_lossy(&blob[..blob.len().min(5)]);
+        return Err(format!("不认识的 Cursor 本机密钥（{prefix}）"));
+    };
+    dpapi_unprotect(protected)
+}
+
+#[cfg(not(windows))]
+fn os_crypt_key() -> Result<Vec<u8>, String> {
+    Err("Cursor 登录已由桌面端加密，当前系统还不能解开".into())
+}
+
+fn cursor_local_state_path() -> Option<PathBuf> {
+    if let Some(db) = state_db_path() {
+        let path = db.parent()?.parent()?.parent()?.join("Local State");
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    let appdata = std::env::var("APPDATA").ok()?;
+    let path = Path::new(&appdata).join("Cursor").join("Local State");
+    path.is_file().then_some(path)
+}
+
+#[cfg(windows)]
+fn dpapi_unprotect(data: &[u8]) -> Result<Vec<u8>, String> {
+    use windows_sys::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows_sys::Win32::Security::Cryptography::{CRYPT_INTEGER_BLOB, CryptUnprotectData};
+
+    let mut input = data.to_vec();
+    let input_blob = CRYPT_INTEGER_BLOB {
+        cbData: input.len() as u32,
+        pbData: input.as_mut_ptr(),
+    };
+    let mut output = CRYPT_INTEGER_BLOB {
+        cbData: 0,
+        pbData: std::ptr::null_mut(),
+    };
+    let ok = unsafe {
+        CryptUnprotectData(
+            &input_blob,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+            &mut output,
+        )
+    };
+    if ok == 0 {
+        return Err(format!(
+            "无法解开 Cursor 本机密钥: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    if output.pbData.is_null() || output.cbData == 0 {
+        return Err("Cursor 本机密钥是空的".into());
+    }
+    let key = unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec() };
+    unsafe {
+        LocalFree(output.pbData as HLOCAL);
+    }
+    Ok(key)
 }
 
 fn read_item(conn: &rusqlite::Connection, key: &str) -> Result<Option<String>, String> {
@@ -1857,17 +1983,17 @@ async fn drive_agent_turn(
     loop {
         let waiting_exec = hold_for_exec;
         hold_for_exec = false;
-        // 正文已经在流：上游一停就收束。推理和正文之间留稍长一点的缝。
-        // 还没开口时，刚回过工作区探测才把上限放宽，数据一到不会真等满。
+        // 正文已经在流：上游一停就收束。
+        // 还没正文时，思考写完后经常要再等几秒才来工作区探测或工具帧。
+        // 以前推理后只等 900ms，探测应答还没回来就把这轮收成「只有思考」。
+        // 真正的结束帧（flags 0x02）到了会立刻收束，不必靠这段静默超时。
         let budget = if saw_content {
             if waiting_exec {
                 Duration::from_millis(700)
             } else {
                 Duration::from_millis(350)
             }
-        } else if saw_reasoning {
-            Duration::from_millis(900)
-        } else if waiting_exec {
+        } else if waiting_exec || saw_reasoning {
             Duration::from_secs(12)
         } else {
             Duration::from_secs(45)
@@ -3269,6 +3395,69 @@ fn encode_base64url(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plaintext_cursor_secret_stays_plaintext() {
+        let jwt = "header.payload.sig";
+        assert_eq!(reveal_stored_secret(jwt).unwrap(), jwt);
+    }
+
+    #[test]
+    fn safe_storage_v10_round_trip() {
+        let key = [7u8; 32];
+        let plain = b"header.payload.sig";
+        let nonce = [9u8; 12];
+        let cipher = Aes256Gcm::new_from_slice(&key).unwrap();
+        let mut sealed = OS_CRYPT_V10.to_vec();
+        sealed.extend_from_slice(&nonce);
+        sealed.extend(
+            cipher
+                .encrypt(Nonce::from_slice(&nonce), plain.as_slice())
+                .unwrap(),
+        );
+        let payload = STANDARD.encode(sealed);
+        let stored = format!("{CURSOR_SAFE_STORAGE_PREFIX}{payload}");
+        assert_eq!(
+            reveal_stored_secret_with_key(&stored, &key).unwrap(),
+            "header.payload.sig"
+        );
+    }
+
+    fn reveal_stored_secret_with_key(value: &str, key: &[u8]) -> Result<String, String> {
+        let payload = value
+            .strip_prefix(CURSOR_SAFE_STORAGE_PREFIX)
+            .ok_or("missing prefix")?;
+        let raw = STANDARD.decode(payload).map_err(|err| err.to_string())?;
+        let plain = open_v10(&raw, key)?;
+        String::from_utf8(plain).map_err(|err| err.to_string())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn installed_cursor_login_unseals_to_a_live_jwt() {
+        let Some(path) = state_db_path() else {
+            return;
+        };
+        let uri = format!(
+            "file:{}?mode=ro&immutable=1",
+            path.display().to_string().replace('\\', "/")
+        );
+        let conn = rusqlite::Connection::open_with_flags(
+            &uri,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+        )
+        .unwrap();
+        let Some(access) = read_item(&conn, "cursorAuth/accessToken").unwrap() else {
+            return;
+        };
+        if !access.starts_with(CURSOR_SAFE_STORAGE_PREFIX) {
+            return;
+        }
+        let revealed = reveal_stored_secret(&access).unwrap();
+        let jwt = access_jwt(&revealed);
+        assert_eq!(jwt.split('.').count(), 3);
+        assert!(jwt_expiry_ms(&revealed) > now_ms() + 60_000);
+    }
 
     #[test]
     fn models_use_display_name_and_server_id() {

@@ -4,6 +4,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ComponentType,
   type ErrorInfo,
   type ReactNode,
@@ -54,6 +55,7 @@ import {
 } from "./routes/lazyModules";
 import { useI18n } from "./i18n";
 import { listenModuleWindowShown } from "./lib/moduleWindow";
+import { moduleStylesReady, preloadModuleStyles } from "./lib/preloadModuleStyles";
 import { attachSnapMaximizeButton, OMNIPANEL_SNAP_MAXIMIZE_ID } from "./lib/snapLayout";
 import { registerUiFollowNavigate } from "./lib/ai/uiFollow";
 import { initModuleQuickLauncherActionListener } from "./lib/quickLauncherActions";
@@ -167,6 +169,7 @@ function ModuleWindowBoot({ moduleKey }: ModuleWindowRootProps) {
   const modulePath = MODULE_PATHS[moduleKey];
   const Panel = MODULE_WINDOW_PANELS[moduleKey];
   const workspaceRef = useRef<HTMLDivElement>(null);
+  const [stylesReady, setStylesReady] = useState(() => moduleStylesReady());
 
   const aiDisplayMode = useSettingsStore((s) => s.aiDisplayMode);
   const aiDockWidth = useSettingsStore((s) => s.aiDockWidth);
@@ -177,6 +180,17 @@ function ModuleWindowBoot({ moduleKey }: ModuleWindowRootProps) {
 
   useAiDrawerShortcut();
   useSettingsShortcut();
+
+  useEffect(() => {
+    if (stylesReady) return;
+    let cancelled = false;
+    void preloadModuleStyles().then(() => {
+      if (!cancelled) setStylesReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [stylesReady]);
 
   // 与主窗 WorkspaceShell 一致：AI 侧栏开合/调宽后强制 dockview relayout
   useLayoutEffect(() => {
@@ -317,15 +331,21 @@ function ModuleWindowBoot({ moduleKey }: ModuleWindowRootProps) {
               <div className="content-area module-window__content">
                 <div className="route-panel route-panel--overlay route-panel--active route-panel--keep-layout">
                   <ModuleVisibilityProvider active suspended={false}>
-                    <Suspense
-                      fallback={
-                        <div className="module-window__loading">
-                          {t("shell.nav.moduleWindowLoading")}
-                        </div>
-                      }
-                    >
-                      <Panel />
-                    </Suspense>
+                    {stylesReady ? (
+                      <Suspense
+                        fallback={
+                          <div className="module-window__loading">
+                            {t("shell.nav.moduleWindowLoading")}
+                          </div>
+                        }
+                      >
+                        <Panel />
+                      </Suspense>
+                    ) : (
+                      <div className="module-window__loading">
+                        {t("shell.nav.moduleWindowLoading")}
+                      </div>
+                    )}
                   </ModuleVisibilityProvider>
                 </div>
               </div>

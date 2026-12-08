@@ -15,7 +15,9 @@ import { registerXterm, unregisterXterm } from "../xtermRegistry";
 import {
   archiveActiveInlineCard,
   beginShellAgentCard,
+  pruneArchivedShellAgentCards,
   cardRowsFor,
+  inputLineAfterCard,
   clearShellAgentGeometry,
   disposeShellAgentCard,
   getShellAgentGeometry,
@@ -43,6 +45,7 @@ type FakeTerm = {
   buffer: {
     active: {
       baseY: number;
+      length: number;
       cursorY: number;
       getLine: (y: number) => { translateToString: (trim?: boolean) => string };
     };
@@ -84,6 +87,7 @@ function createFakeTerm(opts?: { cursorY?: number; lineText?: string }): FakeTer
     buffer: {
       active: {
         baseY: 0,
+        length: 200,
         get cursorY() {
           return term.cursorLine;
         },
@@ -147,6 +151,16 @@ describe("shellAgentGeometry", () => {
     clearArchivedDisplayToolIds(SID);
     unregisterXterm(SID);
     vi.mocked(findTerminalPane).mockReturnValue(undefined);
+  });
+
+  it("卡下还是空行时输入停在卡底，不额外空一行", () => {
+    const lines = ["PS C:\\Users\\chaoj>", "", "", ""];
+    expect(inputLineAfterCard(1, 3, (y) => lines[y] ?? "")).toBe(1);
+    lines[2] = "PS C:\\Users\\chaoj>";
+    expect(inputLineAfterCard(1, 3, (y) => lines[y] ?? "")).toBe(2);
+    lines[1] = "Get-Date";
+    lines[2] = "";
+    expect(inputLineAfterCard(1, 3, (y) => lines[y] ?? "")).toBe(2);
   });
 
   it("minCardRowsFor：thinking 2 行，cmd 6 行起步，final 1 行起步", () => {
@@ -341,7 +355,7 @@ describe("shellAgentGeometry", () => {
     expect(getShellAgentGeometry(SID)?.rows).toBe(2);
   });
 
-  it("思考卡归档钉结果卡：中间留一行，避免贴死", () => {
+  it("思考卡归档钉结果卡：不再多写一行没人盖住的空行", () => {
     const term = createFakeTerm();
     registerXterm(SID, term as unknown as Terminal);
     beginShellAgentCard(SID, {
@@ -357,7 +371,8 @@ describe("shellAgentGeometry", () => {
     const newlines = (term.writes.join("").match(/\r\n/g) ?? []).length;
 
     expect(getShellAgentGeometry(SID)?.cardKind).toBe("final");
-    expect(newlines).toBeGreaterThanOrEqual(2);
+    // 结果卡最小 1 行；中间不再插入额外空行
+    expect(newlines).toBe(1);
   });
 
   it("思考卡换确认卡：先撑到确认卡最小占位", () => {
@@ -374,6 +389,25 @@ describe("shellAgentGeometry", () => {
     ensureMinCardRows(SID, "cmd");
     expect(getShellAgentGeometry(SID)?.cardKind).toBe("cmd");
     expect(getShellAgentGeometry(SID)?.rows).toBe(6);
+  });
+
+  it("确认卡加高时把贴在卡下的空提示符挪下去", () => {
+    const term = createFakeTerm({ lineText: "PS C:\\Users\\chaoj>" });
+    registerXterm(SID, term as unknown as Terminal);
+    beginShellAgentCard(SID, {
+      kind: "cmd",
+      promptIndentCols: 2,
+      promptPrefix: "PS C:\\Users\\chaoj> ",
+      query: "q",
+    });
+    const geo = getShellAgentGeometry(SID);
+    expect(geo?.rows).toBe(6);
+    term.cursorLine = (geo?.anchorLine ?? 0) + (geo?.rows ?? 0);
+    term.currentLine = "PS C:\\Users\\chaoj>";
+    term.writes.length = 0;
+    resizeShellAgentCard(SID, 7);
+    expect(getShellAgentGeometry(SID)?.rows).toBe(7);
+    expect(term.writes.join("")).toContain("\r\x1b[2K\r\nPS C:\\Users\\chaoj> ");
   });
 
   it("续轮确认卡：光标已过占位不再加高，避免盖住回显", () => {
@@ -418,6 +452,33 @@ describe("shellAgentGeometry", () => {
       });
     });
     expect(term.decorations[0].disposed).toBe(true);
+  });
+
+  it("pruneArchivedShellAgentCards：marker 仍在回滚里时保留，滚出后再回收", async () => {
+    const term = createFakeTerm();
+    registerXterm(SID, term as unknown as Terminal);
+    beginShellAgentCard(SID, {
+      kind: "thinking",
+      promptIndentCols: 2,
+      promptPrefix: "$ ",
+      query: "q",
+    });
+    setShellAgentThinkingFull(SID, "先看 CPU 占用");
+    archiveActiveInlineCard(SID);
+
+    pruneArchivedShellAgentCards(SID);
+    expect(term.decorations.some((d) => !d.disposed)).toBe(true);
+
+    term.markers[0].isDisposed = true;
+    pruneArchivedShellAgentCards(SID);
+    await new Promise<void>((resolve) => {
+      queueMicrotask(() => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      });
+    });
+    expect(term.decorations.every((d) => d.disposed)).toBe(true);
   });
 
   it("archiveActiveInlineCard：有思考正文时归档不 dispose", () => {
@@ -487,6 +548,42 @@ describe("shellAgentGeometry", () => {
     expect(secondMarkerLine).toBeGreaterThanOrEqual(firstMarkerLine + 1);
     const liveDecorations = term.decorations.filter((d) => !d.disposed);
     expect(liveDecorations).toHaveLength(2);
+  });
+
+  it("空提示符上钉卡：擦掉原行，提示符画到占位下面", () => {
+    const term = createFakeTerm({ lineText: "PS C:\\Users\\chaoj>" });
+    registerXterm(SID, term as unknown as Terminal);
+
+    const geo = beginShellAgentCard(SID, {
+      kind: "thinking",
+      promptIndentCols: 2,
+      promptPrefix: "PS> ",
+      query: "现在的时间",
+    });
+
+    expect(geo.mode).toBe("inline");
+    expect(term.writes[0]).toBe("\r\x1b[2K");
+    expect(term.writes[1]).toBe("\r\n\r\nPS C:\\Users\\chaoj> ");
+    expect((term.markers[0] as FakeMarker).line).toBe(0);
+  });
+
+  it("结果卡重锚时把卡下提示符挪到新卡下面", () => {
+    const term = createFakeTerm({ lineText: "PS C:\\Users\\chaoj>" });
+    registerXterm(SID, term as unknown as Terminal);
+    beginShellAgentCard(SID, {
+      kind: "thinking",
+      promptIndentCols: 2,
+      promptPrefix: "PS> ",
+      query: "q",
+    });
+    term.currentLine = "PS C:\\Users\\chaoj>";
+    term.writes.length = 0;
+
+    reanchorShellAgentCard(SID, "final");
+
+    expect(getShellAgentGeometry(SID)?.cardKind).toBe("final");
+    expect(term.writes[0]).toBe("\r\x1b[2K");
+    expect(term.writes[1]).toBe("\r\nPS C:\\Users\\chaoj> ");
   });
 
   it("贴底且当前行有命令时，先换行再钉卡，避免 decoration 盖住回显", () => {

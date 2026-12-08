@@ -21,12 +21,12 @@ import { dismissHtmlBootSplash } from "./lib/dismissBootSplash";
 import { expandMainWindow, showSplashWindow } from "./lib/bootSplashBridge";
 import { initDeviceNameCache } from "./lib/deviceIdentity";
 import { startBootSecondaryInits } from "./lib/bootSecondaryInits";
+import { preloadModuleStyles } from "./lib/preloadModuleStyles";
 import { useAuthStore } from "./stores/authStore";
 import { resolveFirstRun } from "./lib/localSpaceBoot";
 import { syncAuthProfile } from "./lib/auth/syncAuthProfile";
 import "./lib/registerSyncBridges";
 
-const MIN_SPLASH_MS = 800;
 const EXIT_ANIM_MS = 520;
 const TOTAL_STEPS = 4;
 /** 资料同步最多等这么久；超时仍进门，后台继续 */
@@ -93,8 +93,6 @@ export function Bootstrap() {
     let cancelled = false;
 
     async function boot() {
-      const started = Date.now();
-
       const advance = (step: number) => {
         if (!cancelled) setBootStep(step);
       };
@@ -107,8 +105,9 @@ export function Bootstrap() {
 
       try {
         advance(1);
-        // 主界面与重活尽早并行；重活进门后继续，不挡闪屏
+        // 主界面与模块样式尽早并行；工作做完就进门，不再凑满固定闪屏时长。
         const appPromise = import("./App");
+        const stylesPromise = preloadModuleStyles();
 
         await pushLog(t("app.splash.logs.settings"));
         initSettings();
@@ -187,14 +186,9 @@ export function Bootstrap() {
 
         advance(4);
         await pushLog(t("app.splash.logs.appShell"));
-        const { default: App } = await appPromise;
+        const [{ default: App }] = await Promise.all([appPromise, stylesPromise]);
 
         await pushLog(t("app.splash.logs.ready"));
-
-        const remain = MIN_SPLASH_MS - (Date.now() - started);
-        if (remain > 0) {
-          await wait(remain);
-        }
 
         if (cancelled) return;
 

@@ -3,24 +3,13 @@ import { isTauriRuntime } from "./lib/isTauriRuntime";
 import { webAuthStatus } from "./ipc/webAuth";
 import { WebLogin, WebSessionLock } from "./components/shell/WebLogin";
 import { createRoot } from "react-dom/client";
-// CSS 必须静态按序引入：动态 Promise.all 会打乱级联，且 Tailwind v4 入口扫描依赖静态图
+// 壳层 CSS 静态按序引入。模块 CSS 走 preloadModuleStyles，单 chunk 内仍按原顺序，避免 Promise.all 打乱级联。
 import "./styles/global.css";
 import "./styles/workbench.css";
 import "./styles/react-json-view-lite.css";
 import "./styles/subwindow.css";
-import "./styles/modules/terminal.css";
-import "./styles/modules/database.css";
-import "./styles/modules/docker.css";
-import "./styles/modules/cloud.css";
-import "./styles/modules/files.css";
-import "./styles/modules/knowledge.css";
-import "./styles/modules/tags.css";
-import "./styles/modules/protocol.css";
-import "./styles/modules/server.css";
-import "./styles/modules/monitoring.css";
-import "./styles/modules/home-monitor.css";
-import "./styles/modules/workflow.css";
 import "react-grid-layout/css/styles.css";
+import { preloadModuleStyles } from "./lib/preloadModuleStyles";
 import { initDesktopShell } from "./lib/desktopShell";
 import { initProductionDiagnostics } from "./lib/productionDiagnostics";
 import { parseWorkspaceWindowParams, workspaceWindowDebugLog } from "./lib/workspaceWindow";
@@ -42,6 +31,20 @@ function mount(node: ReactNode): void {
   root.render(<StrictMode>{node}{webAuthenticated && <WebSessionLock />}</StrictMode>);
 }
 
+/** Vite 冷启动时 WebView 第一次动态 import 偶尔会直接断连，短重试即可。 */
+async function importFresh<T>(load: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await load();
+    } catch (error) {
+      last = error;
+      await new Promise((resolve) => window.setTimeout(resolve, 200 * (attempt + 1)));
+    }
+  }
+  throw last;
+}
+
 async function boot(): Promise<void> {
   if (!isTauriRuntime()) {
     try {
@@ -54,6 +57,10 @@ async function boot(): Promise<void> {
   }
 
   const quickLauncher = isQuickLauncherWindow();
+  // 快捷启动窗用不到模块样式。其余窗口尽早开始加载，点击前样式已在。
+  if (!quickLauncher) {
+    void preloadModuleStyles();
+  }
   const moduleWindow = quickLauncher ? null : parseModuleWindowParams();
   const workspaceWindow =
     quickLauncher || moduleWindow ? null : parseWorkspaceWindowParams();
@@ -71,26 +78,26 @@ async function boot(): Promise<void> {
   );
 
   try {
-    // 仅拆 JS 入口：模块窗不拉 Bootstrap；CSS 全量静态，保证级联与 Tailwind 扫描
+    // 仅拆 JS 入口：模块窗不拉 Bootstrap。模块 CSS 由 preloadModuleStyles 按原顺序单独成块。
     if (quickLauncher) {
-      const { QuickLauncherRoot } = await import("./components/shell/QuickLauncherRoot");
+      const { QuickLauncherRoot } = await importFresh(() => import("./components/shell/QuickLauncherRoot"));
       mount(<QuickLauncherRoot />);
       return;
     }
 
     if (moduleWindow) {
-      const { ModuleWindowRoot } = await import("./ModuleWindowRoot");
+      const { ModuleWindowRoot } = await importFresh(() => import("./ModuleWindowRoot"));
       mount(<ModuleWindowRoot moduleKey={moduleWindow.moduleKey} />);
       return;
     }
 
     if (workspaceWindow) {
-      const { WorkspaceWindowRoot } = await import("./WorkspaceWindowRoot");
+      const { WorkspaceWindowRoot } = await importFresh(() => import("./WorkspaceWindowRoot"));
       mount(<WorkspaceWindowRoot workspaceId={workspaceWindow.workspaceId} />);
       return;
     }
 
-    const { Bootstrap } = await import("./Bootstrap");
+    const { Bootstrap } = await importFresh(() => import("./Bootstrap"));
     mount(<Bootstrap />);
   } catch (e) {
     console.error("[boot] failed", e);

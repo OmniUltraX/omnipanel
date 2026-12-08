@@ -1902,9 +1902,9 @@
         margin: 0;
         height: 100%;
     }
-    /* 已归档「思考完成」不要铺满 2 行占位，底下留一点缝给结果卡 */
+    /* 思考完成几乎铺满占位，底下留 8px。两张卡之间有一点缝，又不空出一整行。 */
     .term-shell-agent-deco-card--frozen .term-shell-agent-card--note.is-done {
-        height: auto;
+        height: calc(100% - 8px);
         max-height: calc(100% - 8px);
     }
     .term-shell-agent-deco-card .term-shell-agent-card--final {

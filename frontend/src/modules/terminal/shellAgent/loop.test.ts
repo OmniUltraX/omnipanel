@@ -95,6 +95,7 @@ import {
 } from "./shellAgentGeometry";
 import { useShellAgentStore } from "./shellAgentStore";
 import {
+  clearLastFrozenThinking,
   getLastFrozenThinking,
   rememberFrozenThinking,
   setShellAgentLastCmd,
@@ -819,5 +820,34 @@ describe("notifyShellAgentAfterDisplayTools", () => {
     expect(getLastFrozenThinking(SID)).toBe("搜索和抓取都齐了，开始写长文");
     expect(term.decorations.length).toBeGreaterThanOrEqual(2);
     expect(term.decorations[0].disposed).toBe(false);
+  });
+
+  it("失败轮同槽换成结果，不再钉出空白卡", () => {
+    const term = createFakeTerm();
+    unregisterXterm(SID);
+    registerXterm(SID, term as unknown as Terminal);
+    findBlockById.mockImplementation((id: string) =>
+      id === "block-fail"
+        ? { id, kind: "ai", status: "failed", aiThread: [] }
+        : null,
+    );
+    clearLastFrozenThinking(SID);
+    useShellAgentStore.getState().ensure(SID);
+    useShellAgentStore.getState().setBlockId(SID, "block-fail");
+    useShellAgentStore.getState().setPhase(SID, "streaming");
+    beginShellAgentCard(SID, {
+      kind: "thinking",
+      promptIndentCols: 2,
+      promptPrefix: "$ ",
+      query: "现在的时间",
+    });
+    setShellAgentThinkingFull(SID, "目录还没刷出来");
+    const before = term.decorations.length;
+
+    notifyShellAgentPromoteToFinal(SID);
+
+    expect(getShellAgentGeometry(SID)?.cardKind).toBe("final");
+    expect(term.decorations.length).toBe(before);
+    expect(getLastFrozenThinking(SID)).toBe("");
   });
 });

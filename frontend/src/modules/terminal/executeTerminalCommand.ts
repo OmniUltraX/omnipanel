@@ -1,6 +1,7 @@
 import { useActionStore, type WorkspaceAction } from "../../stores/actionStore";
 import { createBlockId, useBlocksStore, type TerminalBlock } from "../../stores/blocksStore";
-import { findTerminalPane, useTerminalStore } from "../../stores/terminalStore";
+import { useTerminalStore } from "../../stores/terminalStore";
+import { isPowerShellSession } from "./shellSessionKind";
 import {
   extractCommandOutput,
   isEchoOnlyTerminalOutput,
@@ -258,10 +259,7 @@ function resolveSessionCwd(tabId: string): string {
 }
 
 function sessionIsPowerShell(sessionId: string): boolean {
-  const pane = findTerminalPane(sessionId);
-  const kind = pane?.shellSpec?.kind;
-  if (kind === "powershell" || kind === "powershell5") return true;
-  return /powershell|pwsh/i.test(pane?.shellLabel ?? "");
+  return isPowerShellSession(sessionId);
 }
 
 function watchLooksUnfinished(sessionId: string, command: string): boolean {

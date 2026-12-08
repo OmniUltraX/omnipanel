@@ -33,6 +33,13 @@ describe("passthroughAi/lineBuffer", () => {
     expect(state.text).toBe("");
   });
 
+  it("焦点序列不拼进问题行", () => {
+    let state = applyUserDataToLineBuffer(createLineBuffer(), "现在");
+    state = applyUserDataToLineBuffer(state, "\x1b[I\x1b[O\x1b[I的时间");
+    expect(state.text).toBe("现在的时间");
+    expect(state.reliable).toBe(true);
+  });
+
   it("控制字符标不可信", () => {
     let state = applyUserDataToLineBuffer(createLineBuffer(), "hi");
     state = applyUserDataToLineBuffer(state, "\t");

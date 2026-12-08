@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { commands, type SshProcessInfo } from "../../../../ipc/bindings";
 import { canUseTerminalBackend } from "../../../../lib/isTauriRuntime";
+import { useModuleVisibility } from "../../../../lib/moduleVisibility";
 import {
   clearSshAuthHold,
   isSshAuthHeld,
@@ -40,6 +41,9 @@ export function useSshOverview(
   options?: { processPolling?: boolean },
 ) {
   const processPolling = options?.processPolling ?? false;
+  const { active, suspended } = useModuleVisibility();
+  // 模块留在树上，但不可见时停轮询。缓存不拆，切回来仍是上一帧，再静默刷新。
+  const moduleShown = active && !suspended;
   const overview = useHostOverview(resourceId);
   const setOverview = useSshHostStore((s) => s.setOverview);
 
@@ -243,7 +247,7 @@ export function useSshOverview(
 
   // 初始加载：有缓存则 silent；是否拉进程由 processPolling 决定
   useEffect(() => {
-    if (!resourceId) return;
+    if (!resourceId || !moduleShown) return;
 
     const cached = useSshHostStore.getState().getSnapshot(resourceId).overview;
     if (cached.phase === "ready" && cached.stats) {
@@ -257,25 +261,25 @@ export function useSshOverview(
     } else {
       void load({ silent: cached.phase === "ready", statsOnly: true });
     }
-  }, [processPolling, resourceId, load, setOverview]);
+  }, [moduleShown, processPolling, resourceId, load, setOverview]);
 
-  // 全局轮询：仅刷新 CPU/内存等指标，不触发远程 ps
+  // 全局轮询：仅刷新 CPU/内存等指标，不触发远程 ps。不可见时释放引用，连接池会话仍由下方 effect 保活。
   useEffect(() => {
-    if (!resourceId) return;
+    if (!resourceId || !moduleShown) return;
     acquireOverviewPoller(resourceId, statsPollLoad, SSH_STATS_POLL_MS);
     return () => {
       releaseOverviewPoller(resourceId);
     };
-  }, [resourceId, statsPollLoad]);
+  }, [moduleShown, resourceId, statsPollLoad]);
 
   useEffect(() => {
-    if (!resourceId) return;
+    if (!resourceId || !moduleShown) return;
     updateOverviewLoader(resourceId, statsPollLoad, SSH_STATS_POLL_MS);
-  }, [resourceId, statsPollLoad]);
+  }, [moduleShown, resourceId, statsPollLoad]);
 
   // 仅在需要展示进程列表时轮询 ps（间隔较长）
   useEffect(() => {
-    if (!resourceId || !processPolling) return;
+    if (!resourceId || !processPolling || !moduleShown) return;
     void load({ silent: true, processesOnly: true });
     const timer = window.setInterval(() => {
       if (isSshAuthHeld(resourceId)) return;
@@ -284,7 +288,7 @@ export function useSshOverview(
     return () => {
       window.clearInterval(timer);
     };
-  }, [load, processPolling, resourceId]);
+  }, [load, moduleShown, processPolling, resourceId]);
 
   useEffect(() => {
     if (!resourceId) return;

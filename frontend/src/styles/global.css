@@ -6674,23 +6674,36 @@ html[data-platform="macos"] .dockable-workspace.dock-window-control .dock-window
 .advance-terminal-side .tunnel-panel {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-2);
+    gap: 6px;
     height: 100%;
     min-height: 0;
+    min-width: 0;
+    width: 100%;
 }
 
 .advance-terminal-side .sftp-panel,
 .advance-terminal-side .tunnel-panel {
-    padding: var(--sp-3);
+    padding: 8px 8px 0;
     box-sizing: border-box;
 }
 
 .advance-terminal-side .sftp-toolbar {
     display: flex;
     align-items: center;
-    gap: var(--sp-2);
-    flex-wrap: wrap;
+    gap: 4px;
+    flex-wrap: nowrap;
     flex-shrink: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.advance-terminal-side .sftp-toolbar .sftp-toolbar-icon-btn {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    padding: 0;
+    border-radius: 4px;
 }
 
 .advance-terminal-side .sftp-path {
@@ -6698,14 +6711,16 @@ html[data-platform="macos"] .dockable-workspace.dock-window-control .dock-window
     align-items: center;
     flex: 1;
     min-width: 0;
+    height: 22px;
     overflow: hidden;
     background: var(--bg-deeper);
     border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    padding: 4px 8px;
-    min-height: 28px;
+    border-radius: 4px;
+    padding: 0 8px;
+    min-height: 0;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 22px;
     transition: border-color 0.12s, box-shadow 0.12s;
 }
 
@@ -6718,15 +6733,43 @@ html[data-platform="macos"] .dockable-workspace.dock-window-control .dock-window
     display: flex;
     align-items: center;
     min-width: 0;
+    overflow: hidden;
+}
+
+.advance-terminal-side .sftp-path-group {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
 }
 
 .advance-terminal-side .sftp-path-seg {
     background: none;
     border: none;
-    color: var(--accent);
+    color: var(--muted);
     cursor: pointer;
     font: inherit;
-    padding: 2px 0;
+    padding: 0;
+    line-height: 22px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 96px;
+}
+
+.advance-terminal-side .sftp-path-seg:hover {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.advance-terminal-side .sftp-path-group:last-child .sftp-path-seg {
+    color: var(--fg);
+    font-weight: 600;
+    max-width: 140px;
+}
+
+.advance-terminal-side .sftp-path-sep {
+    margin: 0 3px;
+    color: var(--border);
 }
 
 .advance-terminal-side .sftp-path-edit-hit {
@@ -6751,20 +6794,24 @@ html[data-platform="macos"] .dockable-workspace.dock-window-control .dock-window
 
 .advance-terminal-side .sftp-quick-paths--top {
     display: flex;
-    gap: 6px;
+    gap: 4px;
     flex-shrink: 0;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .advance-terminal-side .sftp-quick-btn {
-    font-size: 11px;
-    line-height: 1.2;
-    padding: 4px 10px;
-    background: var(--surface);
+    font-size: 10px;
+    line-height: 16px;
+    height: 18px;
+    padding: 0 7px;
+    background: transparent;
     border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--fg-2);
+    border-radius: 4px;
+    color: var(--muted);
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .advance-terminal-side .sftp-quick-btn.is-active {
@@ -6794,12 +6841,14 @@ html[data-platform="macos"] .dockable-workspace.dock-window-control .dock-window
 
 .advance-terminal-side .sftp-table-wrap {
     flex: 1;
+    width: 100%;
+    min-width: 0;
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
     border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    background: var(--bg-deeper);
+    border-radius: 4px;
+    background: var(--bg);
 }
 
 .advance-terminal-side .sftp-table {
@@ -6811,30 +6860,43 @@ html[data-platform="macos"] .dockable-workspace.dock-window-control .dock-window
 
 .advance-terminal-side .sftp-table th {
     text-align: left;
-    padding: var(--sp-1) var(--sp-2);
+    padding: 3px 8px;
     border-bottom: 1px solid var(--border);
-    color: var(--meta);
-    font-size: 11px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 1;
 }
 
 .advance-terminal-side .sftp-table td {
-    padding: var(--sp-1) var(--sp-2);
+    padding: 3px 8px;
     border-bottom: 1px solid var(--border-soft);
 }
 
 .advance-terminal-side .sftp-col-name {
+    width: auto;
     max-width: 0;
     overflow: hidden;
     vertical-align: middle;
 }
 
 .advance-terminal-side .sftp-col-size {
-    width: 72px;
+    width: 52px;
+    text-align: right;
     white-space: nowrap;
+    color: var(--muted);
 }
 
 .advance-terminal-side .sftp-col-actions {
-    width: 36px;
+    width: 24px;
+    padding-left: 0;
+    padding-right: 4px;
+    text-align: right;
     white-space: nowrap;
 }
 

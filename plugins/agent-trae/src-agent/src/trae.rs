@@ -388,8 +388,18 @@ async fn refresh_memory(memory: &mut Memory, region: TraeRegion) -> Result<(), S
         return Ok(());
     }
     logins.sort_by_key(|item| std::cmp::Reverse(item.modified_ms));
+    let now = now_ms();
+    if logins.iter().any(|item| item.expires_at_ms > now) {
+        logins.retain(|item| item.expires_at_ms > now);
+    }
     let mut last_error = None;
     for mut secrets in logins {
+        if token_expired(secrets.expires_at_ms)
+            && let Err(err) = ensure_fresh(&client, &mut secrets).await
+        {
+            last_error = Some(err);
+            continue;
+        }
         let _ = ensure_fresh(&client, &mut secrets).await;
         match fetch_models(&client, &secrets, region).await {
             Ok(entries) => {
@@ -398,11 +408,17 @@ async fn refresh_memory(memory: &mut Memory, region: TraeRegion) -> Result<(), S
                 return Ok(());
             }
             Err(err) if is_auth_failure(&err) => {
-                if force_refresh(&client, &mut secrets).await.is_ok() {
-                    if let Ok(entries) = fetch_models(&client, &secrets, region).await {
-                        remember_catalog(memory, region, &secrets, entries);
-                        memory.credits = Some(fetch_credits(&client, &secrets, region).await);
-                        return Ok(());
+                match force_refresh(&client, &mut secrets).await {
+                    Ok(()) => {
+                        if let Ok(entries) = fetch_models(&client, &secrets, region).await {
+                            remember_catalog(memory, region, &secrets, entries);
+                            memory.credits = Some(fetch_credits(&client, &secrets, region).await);
+                            return Ok(());
+                        }
+                    }
+                    Err(refresh_err) => {
+                        last_error = Some(refresh_err);
+                        continue;
                     }
                 }
                 last_error = Some(
@@ -684,6 +700,10 @@ fn secrets_from_auth(auth: &Value, edition: Edition) -> Result<Secrets, String> 
         .or_else(|| non_empty(auth.get("accessToken")))
         .ok_or_else(|| "Trae 登录里没有 token".to_string())?;
     let account = auth.get("account").cloned().unwrap_or(Value::Null);
+    let mut expires_at_ms = time_to_ms(auth.get("expiredAt").or_else(|| auth.get("expiresAt")));
+    if expires_at_ms == 0 {
+        expires_at_ms = jwt_expiry_ms(&access_token);
+    }
     Ok(Secrets {
         access_token,
         refresh_token: non_empty(auth.get("refreshToken")),
@@ -691,7 +711,7 @@ fn secrets_from_auth(auth: &Value, edition: Edition) -> Result<Secrets, String> 
         account_name: non_empty(account.get("username")),
         host: non_empty(auth.get("host")).unwrap_or_default(),
         user_region: user_region_claim(auth.get("userRegion")),
-        expires_at_ms: time_to_ms(auth.get("expiredAt").or_else(|| auth.get("expiresAt"))),
+        expires_at_ms,
         edition,
         machine_id: String::new(),
         device_id: String::new(),
@@ -906,11 +926,121 @@ fn time_to_ms(value: Option<&Value>) -> i64 {
         };
     }
     if let Some(text) = value.as_str() {
-        if let Ok(number) = text.trim().parse::<i64>() {
+        let text = text.trim();
+        if let Ok(number) = text.parse::<i64>() {
             return time_to_ms(Some(&Value::from(number)));
+        }
+        if let Some(millis) = rfc3339_to_ms(text) {
+            return millis;
         }
     }
     0
+}
+
+fn jwt_expiry_ms(token: &str) -> i64 {
+    let mut parts = token.split('.');
+    let payload = match (parts.next(), parts.next(), parts.next()) {
+        (Some(header), Some(payload), Some(signature))
+            if !header.is_empty()
+                && !payload.is_empty()
+                && !signature.is_empty()
+                && parts.next().is_none() =>
+        {
+            payload
+        }
+        _ => return 0,
+    };
+    let Ok(bytes) = URL_SAFE_NO_PAD
+        .decode(payload)
+        .or_else(|_| B64.decode(payload))
+    else {
+        return 0;
+    };
+    let Ok(claims) = serde_json::from_slice::<Value>(&bytes) else {
+        return 0;
+    };
+    time_to_ms(claims.get("exp"))
+}
+
+/// `YYYY-MM-DDTHH:MM:SS[.fraction]Z` 或数值时区偏移。
+fn rfc3339_to_ms(text: &str) -> Option<i64> {
+    if text.len() < 20 {
+        return None;
+    }
+    let year: i64 = text.get(0..4)?.parse().ok()?;
+    if text.as_bytes().get(4) != Some(&b'-') || text.as_bytes().get(7) != Some(&b'-') {
+        return None;
+    }
+    let month: u32 = text.get(5..7)?.parse().ok()?;
+    let day: u32 = text.get(8..10)?.parse().ok()?;
+    let sep = text.as_bytes().get(10)?;
+    if *sep != b'T' && *sep != b't' && *sep != b' ' {
+        return None;
+    }
+    if text.as_bytes().get(13) != Some(&b':') || text.as_bytes().get(16) != Some(&b':') {
+        return None;
+    }
+    let hour: u32 = text.get(11..13)?.parse().ok()?;
+    let minute: u32 = text.get(14..16)?.parse().ok()?;
+    let second: u32 = text.get(17..19)?.parse().ok()?;
+    if hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+    let rest = &text[19..];
+    let (millis, rest) = if let Some(stripped) = rest.strip_prefix('.') {
+        let digits = stripped
+            .chars()
+            .take_while(|ch| ch.is_ascii_digit())
+            .collect::<String>();
+        if digits.is_empty() || digits.len() > 9 {
+            return None;
+        }
+        let mut padded = digits.clone();
+        while padded.len() < 3 {
+            padded.push('0');
+        }
+        let millis = padded.get(0..3)?.parse::<i64>().ok()?;
+        (millis, &stripped[digits.len()..])
+    } else {
+        (0, rest)
+    };
+    let offset_secs = if rest == "Z" || rest == "z" || rest.is_empty() {
+        0
+    } else if rest.starts_with('+') || rest.starts_with('-') {
+        let sign = if rest.starts_with('-') { -1 } else { 1 };
+        let hours: i64 = rest.get(1..3)?.parse().ok()?;
+        let minutes: i64 = if rest.as_bytes().get(3) == Some(&b':') {
+            rest.get(4..6)?.parse().ok()?
+        } else {
+            rest.get(3..5).unwrap_or("00").parse().ok()?
+        };
+        if hours > 23 || minutes > 59 {
+            return None;
+        }
+        sign * (hours * 3600 + minutes * 60)
+    } else {
+        return None;
+    };
+    let days = days_from_civil(year, month, day)?;
+    let secs = days * 86400 + hour as i64 * 3600 + minute as i64 * 60 + second as i64 - offset_secs;
+    Some(secs.saturating_mul(1000).saturating_add(millis))
+}
+
+fn days_from_civil(year: i64, month: u32, day: u32) -> Option<i64> {
+    if !(1..=12).contains(&month) || day == 0 || day > 31 {
+        return None;
+    }
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let yoe = (year - era * 400) as u64;
+    let month_prime = if month > 2 {
+        month as i64 - 3
+    } else {
+        month as i64 + 9
+    };
+    let day_of_year = (153 * month_prime + 2) / 5 + day as i64 - 1;
+    let day_of_era = yoe as i64 * 365 + yoe as i64 / 4 - yoe as i64 / 100 + day_of_year;
+    Some(era * 146097 + day_of_era - 719468)
 }
 
 fn token_expired(expires_at_ms: i64) -> bool {
@@ -972,11 +1102,7 @@ async fn ensure_fresh(client: &Client, secrets: &mut Secrets) -> Result<(), Stri
     let result = payload.get("Result").cloned().unwrap_or(Value::Null);
     let access_token = non_empty(result.get("Token"))
         .ok_or_else(|| "Trae 登录刷新没有返回新登录态".to_string())?;
-    let expires_at_ms = match result.get("TokenExpireAt") {
-        Some(Value::Number(number)) => number.as_i64().unwrap_or(0),
-        Some(Value::String(text)) => text.parse::<i64>().unwrap_or(0),
-        _ => 0,
-    };
+    let expires_at_ms = time_to_ms(result.get("TokenExpireAt"));
     if expires_at_ms <= 0 {
         return Err("Trae 登录刷新没有返回有效期".into());
     }
@@ -2040,6 +2166,38 @@ impl AiProvider for TraeProvider {
 mod tests {
     use super::*;
     use omnipanel_ai::{FunctionCall, FunctionDef, ToolCall};
+
+    #[test]
+    fn iso_expiry_becomes_unix_millis() {
+        assert_eq!(time_to_ms(Some(&Value::from("1970-01-01T00:00:00Z"))), 0);
+        assert_eq!(
+            time_to_ms(Some(&Value::from("2026-12-17T05:20:39.678Z"))),
+            1_797_484_839_678
+        );
+        assert_eq!(
+            time_to_ms(Some(&Value::from("2026-12-17T13:20:39.678+08:00"))),
+            1_797_484_839_678
+        );
+        assert_eq!(
+            time_to_ms(Some(&Value::from(1_700_000_000_i64))),
+            1_700_000_000_000
+        );
+    }
+
+    #[test]
+    fn missing_expiry_falls_back_to_jwt() {
+        let header = B64.encode(br#"{"alg":"none"}"#);
+        let payload = B64.encode(br#"{"exp":1700000000}"#);
+        let token = format!("{header}.{payload}.sig");
+        let auth = json!({
+            "token": token,
+            "userId": "u1",
+            "host": "https://api.trae.cn",
+            "expiredAt": "not-a-date"
+        });
+        let secrets = secrets_from_auth(&auth, Edition::Cn).unwrap();
+        assert_eq!(secrets.expires_at_ms, 1_700_000_000_000);
+    }
 
     #[test]
     fn plaintext_storage_reads_cn_account() {

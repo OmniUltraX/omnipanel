@@ -1059,6 +1059,8 @@ fn plain_skill_checkout(path: &str, bytes: &[u8]) -> Vec<u8> {
 
 enum OneSided {
     AsPicked,
+    /// 只差更新日期或创建时间。正文已经合并，不要记冲突。
+    Settled(Vec<u8>),
     Hold {
         official: Vec<u8>,
         rejected: Vec<u8>,
@@ -1102,7 +1104,18 @@ fn gate_one_sided(local_body: &[u8], remote_body: &[u8], taking_remote: bool) ->
             _ => OneSided::AsPicked,
         }
     };
-    picked
+    // 创建时间不同不再拿出来让人选。留下较早的那一个，冲突记录不写。
+    let OneSided::Hold { official, rejected } = picked else {
+        return picked;
+    };
+    match fold_update_stamps(&rejected, &official) {
+        StampFold::OnlyStamp(body) => OneSided::Settled(body),
+        StampFold::Content { current, saved } => OneSided::Hold {
+            official: current,
+            rejected: saved,
+        },
+        StampFold::Untouched => OneSided::Hold { official, rejected },
+    }
 }
 
 async fn remote_head<R: SpaceRepoRemote + ?Sized>(remote: &mut R) -> OmniResult<String> {
@@ -1217,6 +1230,11 @@ async fn apply_remote_merge<R: SpaceRepoRemote + ?Sized>(
                             write_conflict(root, &pick.path, &rejected, now)?;
                             conflicts += 1;
                             files.insert(pick.path, official);
+                            meter.tick();
+                            continue;
+                        }
+                        OneSided::Settled(body) => {
+                            files.insert(pick.path, body);
                             meter.tick();
                             continue;
                         }
@@ -2779,6 +2797,25 @@ mod tests {
             OneSided::AsPicked
         ));
         let changed = br#"{"name":"other","publicKey":"","updatedAt":1788877908,"originDeviceId":"device-b"}"#;
+        assert!(matches!(
+            gate_one_sided(local, changed, true),
+            OneSided::Hold { .. }
+        ));
+    }
+
+    #[test]
+    fn created_at_only_is_settled_with_the_earlier_time() {
+        let local = br#"{"name":"k","createdAt":1792483804,"updatedAt":1795996800}"#;
+        let remote = br#"{"name":"k","createdAt":1793776092,"updatedAt":1795996800}"#;
+        match gate_one_sided(local, remote, true) {
+            OneSided::Settled(body) => {
+                let text = String::from_utf8(body).unwrap();
+                assert!(text.contains("\"createdAt\":1792483804"));
+                assert!(text.contains("\"name\":\"k\""));
+            }
+            _ => panic!("expected createdAt to settle"),
+        }
+        let changed = br#"{"name":"other","createdAt":1793776092,"updatedAt":1795996800}"#;
         assert!(matches!(
             gate_one_sided(local, changed, true),
             OneSided::Hold { .. }

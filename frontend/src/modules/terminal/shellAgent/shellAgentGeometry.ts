@@ -1,6 +1,6 @@
 import type { IDecoration, IMarker, Terminal } from "@xterm/xterm";
-import { findTerminalPane } from "@/stores/terminalStore";
 import { lineLooksLikeShellPrompt } from "../passthroughAi/screenLine";
+import { isPowerShellSession } from "../shellSessionKind";
 import { getXterm } from "../xtermRegistry";
 import {
   agreedCmdCopy,
@@ -23,11 +23,7 @@ import {
 
 /** 明确的 PowerShell 会话（用于禁止本地假 prompt 前缀等） */
 function sessionIsPowerShell(sessionId: string): boolean {
-  const pane = findTerminalPane(sessionId);
-  if (!pane) return false;
-  const kind = pane.shellSpec?.kind;
-  if (kind === "powershell" || kind === "powershell5") return true;
-  return /powershell|pwsh/i.test(pane.shellLabel ?? "");
+  return isPowerShellSession(sessionId);
 }
 
 export type ShellAgentCardKind = "thinking" | "cmd" | "ask" | "final";
@@ -156,10 +152,38 @@ type ArchivedShellAgentCard = {
   anchorLine: number;
 };
 
-/** 已冻结、留在 scrollback 的历史卡片（decoration/marker 不 dispose） */
+/** 已冻结、仍在 xterm scrollback 内的历史卡片。滚出缓冲区后 marker 被 xterm dispose，再回收 decoration。 */
 const archivedBySession = new Map<string, ArchivedShellAgentCard[]>();
 
+function markerDisposed(marker: IMarker): boolean {
+  try {
+    return marker.isDisposed;
+  } catch {
+    return true;
+  }
+}
+
+/** 丢掉已经不在回滚缓冲里的归档卡。还滚得到的卡片留着。 */
+export function pruneArchivedShellAgentCards(sessionId: string): void {
+  const list = archivedBySession.get(sessionId);
+  if (!list || list.length === 0) return;
+  let changed = false;
+  const kept: ArchivedShellAgentCard[] = [];
+  for (const entry of list) {
+    if (markerDisposed(entry.marker)) {
+      disposeDecoration({ decoration: entry.decoration } as ShellAgentGeometry);
+      changed = true;
+      continue;
+    }
+    kept.push(entry);
+  }
+  if (!changed) return;
+  if (kept.length === 0) archivedBySession.delete(sessionId);
+  else archivedBySession.set(sessionId, kept);
+}
+
 function pushArchived(sessionId: string, entry: ArchivedShellAgentCard): void {
+  pruneArchivedShellAgentCards(sessionId);
   const list = archivedBySession.get(sessionId) ?? [];
   list.push(entry);
   archivedBySession.set(sessionId, list);
@@ -186,11 +210,38 @@ export function listShellAgentCardRanges(
     const start = markerLine(geo.marker, geo.anchorLine);
     ranges.push({ start, end: start + Math.max(1, geo.rows) });
   }
+  pruneArchivedShellAgentCards(sessionId);
   for (const a of archivedBySession.get(sessionId) ?? []) {
     const start = markerLine(a.marker, a.anchorLine);
     ranges.push({ start, end: start + Math.max(1, a.rows) });
   }
   return ranges;
+}
+
+/**
+ * 卡底之下输入该落在哪一行。
+ * 卡下还是空行时就停在卡底，不要再空一行；已有 prompt 就回到 prompt 上。
+ */
+export function inputLineAfterCard(
+  bottom: number,
+  end: number,
+  lineAt: (y: number) => string,
+): number {
+  const textAt = (y: number) => (lineAt(y) ?? "").replace(/\s+$/u, "");
+  let lastContent = bottom;
+  for (let y = end; y >= bottom; y -= 1) {
+    if (textAt(y)) {
+      lastContent = y;
+      break;
+    }
+  }
+  for (let y = end; y >= lastContent; y -= 1) {
+    const line = textAt(y);
+    if (lineLooksLikeShellPrompt(line) && !/^>>/.test(line)) return y;
+  }
+  const lastLine = textAt(lastContent);
+  if (!lastLine || lineLooksLikeShellPrompt(lastLine)) return lastContent;
+  return Math.max(bottom, Math.min(end, lastContent + 1));
 }
 
 /** 所有卡片占位的最底下一行（不含该行，即第一行可输入行） */
@@ -633,14 +684,15 @@ function frozenPlaceholderRows(
     const n = Math.max(1, collectDisplayToolIdsFromHtml(liveHtml).length);
     return Math.max(2, n);
   }
-  // 已同意/自动同意/已拒绝：与待确认卡同高，不能压成 2 行矮条。
+  // 已同意/自动同意/已拒绝：至少保持确认卡最小高度。
+  // 测高已经加到 7 行时不能再收成 6 行，否则 overflow:hidden 会裁掉底部按钮。
   if (
     kind === "cmd" &&
     (!liveHtml ||
       liveHtml.includes("is-agreed") ||
       liveHtml.includes("is-rejected"))
   ) {
-    return minCardRowsFor("cmd");
+    return Math.max(minCardRowsFor("cmd"), fallback);
   }
   return Math.max(1, fallback);
 }
@@ -939,31 +991,21 @@ export function beginShellAgentCard(
   };
 
   const place = (): void => {
-    const afterMarker = (): void => {
-      let marker: IMarker | null = null;
-      try {
-        marker = term.registerMarker(0);
-      } catch {
-        marker = null;
-      }
-      if (!marker) {
+    // 占位只本地 \r\n。PowerShell 向 PTY 发 Enter 会变成 `>>` 续行。
+    // 空提示符上钉卡时，提示符改画到占位下面，避免留在卡上方。
+    openCardSlot(
+      term,
+      rows,
+      false,
+      (marker) => {
+        attachAt(marker, rows);
+      },
+      () => {
         const detached = { ...base, mode: "detached" as const };
         setGeometry(sessionId, detached);
         placed = detached;
-        return;
-      }
-
-      // 占位只本地 \r\n。PowerShell 向 PTY 发 Enter 会变成 `>>` 续行。
-      writeThen(term, "\r\n".repeat(rows), () => {
-        attachAt(marker!, rows);
-      });
-    };
-
-    if (needsBlankLineBeforeMarker(term)) {
-      writeThen(term, "\r\n", afterMarker);
-    } else {
-      afterMarker();
-    }
+      },
+    );
   };
 
   // 续轮：光标常还停在上一张已归档卡内部，先推到卡下再钉，否则两张 decoration 重叠
@@ -1042,6 +1084,55 @@ function cursorLineText(term: Terminal): string {
   }
 }
 
+/**
+ * 光标正停在空主提示符上时，把这段文字先收起来。
+ * 钉卡若直接 `\r\n`，提示符会留在卡上方，输入落在卡下空行的第 0 列，
+ * PSReadLine 再按提示符列重绘，就会在输入中间留出空白。
+ */
+function takeEmptyPrompt(term: Terminal): string | null {
+  const line = cursorLineText(term);
+  if (!lineLooksLikeShellPrompt(line) || /^>>/.test(line)) return null;
+  return `${line.replace(/\s+$/u, "")} `;
+}
+
+/**
+ * 在当前行钉 marker，再写下占位行。
+ * 当前行是空提示符时先擦掉，占位结束后把提示符画到卡下，光标停在提示符末尾。
+ */
+function openCardSlot(
+  term: Terminal,
+  rows: number,
+  gapBefore: boolean,
+  onReady: (marker: IMarker) => void,
+  onFailed: () => void,
+): void {
+  const parked = takeEmptyPrompt(term);
+  const afterLead = (): void => {
+    let marker: IMarker | null = null;
+    try {
+      marker = term.registerMarker(0);
+    } catch {
+      marker = null;
+    }
+    if (!marker || marker.isDisposed || marker.line < 0) {
+      onFailed();
+      return;
+    }
+    const body = `\r\n`.repeat(rows) + (parked ?? "");
+    writeThen(term, body, () => onReady(marker!));
+  };
+  if (parked) {
+    // 擦掉这一行的提示符。需要呼吸感时再空一行，避免思考卡和结果卡贴死。
+    writeThen(term, gapBefore ? "\r\x1b[2K\r\n" : "\r\x1b[2K", afterLead);
+    return;
+  }
+  if (gapBefore || needsBlankLineBeforeMarker(term)) {
+    writeThen(term, "\r\n", afterLead);
+    return;
+  }
+  afterLead();
+}
+
 function cursorAtViewportBottom(term: Terminal): boolean {
   try {
     const buf = term.buffer?.active;
@@ -1118,10 +1209,14 @@ export function resizeShellAgentCard(
     ),
   );
   const pastPlaceholder = cursorPastPlaceholderEnd(term, prev);
-  // ask 表单可越过光标扩高；结果卡不行——会盖住卡下刚落下的 PS>
-  const allowGrowPastCursor = prev.cardKind === "ask";
-  // 卡下已是空 prompt：再写 \r\n 会把 prompt 顶开，留下卡下空白带
+  // 提示符就贴在占位下一行（光标还没走到回显里）时，加高前先把它挪下去。
+  // 光标已经越过占位、下面是命令回显时不能加高，否则 decoration 会盖住输出。
   const promptBelow = promptSittingJustBelowCard(term, prev);
+  // 光标就在空提示符上时，加高必须把提示符一起挪下去。
+  // 只写 \r\n 会把 PS> 留在上一行，光标落到下一行行首。
+  const parkedPrompt =
+    !pastPlaceholder && target > prev.rows ? takeEmptyPrompt(term) : null;
+  const allowGrowPastCursor = prev.cardKind === "ask";
   const effectiveTarget =
     pastPlaceholder && target > prev.rows && !allowGrowPastCursor
       ? prev.rows
@@ -1133,8 +1228,8 @@ export function resizeShellAgentCard(
   }
 
   const diff = effectiveTarget - prev.rows;
-  if (diff > 0 && promptBelow) {
-    // 不扩占位，避免把已落下的 prompt 顶开 / 盖住。超出部分由结果卡内滚动。
+  if (diff > 0 && promptBelow && parkedPrompt == null) {
+    // 卡下已有命令回显，不能再写 \r\n 把输出盖住。超出部分留在卡内滚动。
     onReady?.();
     return;
   }
@@ -1176,6 +1271,15 @@ export function resizeShellAgentCard(
     onReady?.();
   };
 
+  if (diff > 0 && parkedPrompt != null) {
+    writeThen(
+      term,
+      `\r\x1b[2K${"\r\n".repeat(diff)}${parkedPrompt}`,
+      applyDecoration,
+    );
+    return;
+  }
+
   if (diff > 0 && (!pastPlaceholder || allowGrowPastCursor)) {
     writeThen(term, "\r\n".repeat(diff), applyDecoration);
     return;
@@ -1212,13 +1316,16 @@ export function fitShellAgentCardToContent(
       fitTimers.delete(sessionId);
       const prev = geometries.get(sessionId);
       const term = getXterm(sessionId);
-      // 光标已在卡下方：禁止再写 \r\n 加高，否则 decoration 会盖住已有回显 / 新 PS>
+      // 光标已在回显下方：禁止加高盖住输出。确认卡/结果卡若只是空提示符挡着，
+      // 交给 resize 把提示符挪下去再加高，否则按钮会被 overflow:hidden 裁掉。
       if (
         prev &&
         term &&
         cursorPastPlaceholderEnd(term, prev) &&
         rows > prev.rows &&
-        prev.cardKind !== "ask"
+        prev.cardKind !== "ask" &&
+        prev.cardKind !== "cmd" &&
+        prev.cardKind !== "final"
       ) {
         onStable?.();
         return;
@@ -1353,31 +1460,19 @@ export function reanchorShellAgentCard(
   };
 
   const placeCard = () => {
-    const afterMarker = () => {
-      let marker: IMarker | null = null;
-      try {
-        marker = term.registerMarker(0);
-      } catch {
-        marker = null;
-      }
-      if (!marker || marker.isDisposed || marker.line < 0) {
+    // 不再在两张卡之间多写一行空行：那一行没有卡片盖住，看起来像卡片只画了一半。
+    openCardSlot(
+      term,
+      rows,
+      false,
+      (marker) => {
+        finishAttach(marker, rows);
+      },
+      () => {
         failToDetached(sessionId, kind, prev);
         onReady?.();
-        return;
-      }
-
-      writeThen(term, "\r\n".repeat(rows), () => {
-        finishAttach(marker!, rows);
-      });
-    };
-
-    // 思考完成贴结果卡会「粘」在一起；多空一行，只要一点点呼吸感
-    const gapAfterThinking = oldKind === "thinking" && kind === "final";
-    if (needsBlankLineBeforeMarker(term) || gapAfterThinking) {
-      writeThen(term, "\r\n", afterMarker);
-    } else {
-      afterMarker();
-    }
+      },
+    );
   };
 
   ensureCursorBelowCards(sessionId, placeCard);

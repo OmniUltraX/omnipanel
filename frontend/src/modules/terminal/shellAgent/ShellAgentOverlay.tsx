@@ -346,8 +346,14 @@ function measurePartHeight(el: HTMLElement): number {
     return 28 + extras;
   }
   // portal 锁了 overflow:hidden 时 getBoundingClientRect 是裁切高度，
-  // 必须用 scrollHeight 才能把确认卡撑到不盖住下方输出
-  return Math.max(el.scrollHeight, el.offsetHeight, el.getBoundingClientRect().height);
+  // 必须用 scrollHeight 才能把确认卡撑到按钮不被裁掉。
+  // 上下 margin 不在 scrollHeight 里，漏掉的话底边框仍会贴着裁切线。
+  const cs = getComputedStyle(el);
+  const marginY =
+    (Number.parseFloat(cs.marginTop) || 0) + (Number.parseFloat(cs.marginBottom) || 0);
+  return (
+    Math.max(el.scrollHeight, el.offsetHeight, el.getBoundingClientRect().height) + marginY
+  );
 }
 
 function measureShellAgentCardHeight(container: HTMLElement): number {
@@ -1034,7 +1040,7 @@ export function ShellAgentOverlay({ sessionId }: ShellAgentOverlayProps) {
         capped,
         isFinal ? () => onShellAgentCardFitStable(sessionId) : undefined,
         cmdIsConfirm
-          ? { minRows: minCardRowsFor("cmd"), padRows: 1 }
+          ? { minRows: minCardRowsFor("cmd"), padRows: 0 }
           : cmdIsStrip
             ? { minRows: 2, padRows: 0 }
             : undefined,
@@ -1171,7 +1177,9 @@ export function ShellAgentOverlay({ sessionId }: ShellAgentOverlayProps) {
       )}
       <div className="term-shell-agent-card__note is-clamp is-oneline">
         {thinkingDone
-          ? t("terminal.shellAgent.thinkingDone")
+          ? interpretText.trim() && !displayThinking.trim()
+            ? interpretText.trim()
+            : t("terminal.shellAgent.thinkingDone")
           : thinkingPreviewLine || t("terminal.shellAgent.thinking")}
       </div>
       {displayThinking ? (

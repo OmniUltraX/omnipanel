@@ -131,6 +131,7 @@ import { useShellAgentStore } from "../modules/terminal/shellAgent/shellAgentSto
 import {
   cardsBottomLine,
   getShellAgentGeometry,
+  pruneArchivedShellAgentCards,
   setShellAgentGeometryWriteSuspended,
 } from "../modules/terminal/shellAgent/shellAgentGeometry";
 import {
@@ -2030,6 +2031,7 @@ export function useTerminal(
         // PTY 输出 parse 完成后再刷灰色提示（必须在 write 之后，否则读不到 prompt）
         disposables.push(
           term.onWriteParsed(() => {
+            pruneArchivedShellAgentCards(sessionId);
             schedulePassthroughPromptHintSync(sessionId, {
               enabled: inputModeRef.current === "interactive",
               lineEmpty: lineBufferRef.current.text.trim().length === 0,

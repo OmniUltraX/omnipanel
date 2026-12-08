@@ -7,7 +7,7 @@ import { useConnectionStore } from "../../stores/connectionStore";
 import { showToast } from "../../stores/toastStore";
 import { CLIENT_SYNC_MODULES_APPLIED_EVENT } from "./moduleSync";
 import { canonicalConnectionTags } from "../tags/tagKinds";
-import { isUpdateStampField, stampOnlyDecision } from "./spaceConflictStamps";
+import { isCreatedTimeField, isUpdateStampField, stampOnlyDecision } from "./spaceConflictStamps";
 import { SpaceConflictTextDiff } from "./SpaceConflictTextDiff";
 import { useSpaceConflictStore } from "../../stores/spaceConflictStore";
 
@@ -60,7 +60,7 @@ function buildSections(current: string, saved: string): CompareSection[] {
     const leftValue = field === "tags" ? canonicalTagField(left[field]) : left[field];
     const rightValue = field === "tags" ? canonicalTagField(right[field]) : right[field];
     if (JSON.stringify(leftValue ?? null) === JSON.stringify(rightValue ?? null)) continue;
-    if (isUpdateStampField(field)) continue;
+    if (isUpdateStampField(field) || isCreatedTimeField(field)) continue;
     if (SECRET.test(field)) {
       sections.push({ key: field, mode: "secret", field });
       continue;

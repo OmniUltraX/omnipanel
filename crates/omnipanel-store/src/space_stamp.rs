@@ -1,4 +1,4 @@
-//! 更新日期不拿来让人挑。顶层 `updatedAt` 一类字段取较大的数字，其余正文保持原样。
+//! 更新日期和创建时间不拿来让人挑。顶层 `updatedAt` 取较大的数字，`createdAt` 取较早的数字，其余正文保持原样。
 
 use serde_json::{Map, Value};
 
@@ -38,6 +38,13 @@ pub(crate) fn fold_update_stamps(local: &[u8], remote: &[u8]) -> StampFold {
         let right = remote_obj.get(&key);
         if is_stamp_key(&key) {
             match stamp_pair(left, right) {
+                StampPair::Same => {}
+                StampPair::Max(value) => updates.push((key, value)),
+                StampPair::Content => content_diff = true,
+            }
+        } else if is_created_key(&key) {
+            // 创建时间不是正文。两台机器各自第一次写入时会各盖一个现在，留下较早的那一个。
+            match created_pair(left, right) {
                 StampPair::Same => {}
                 StampPair::Max(value) => updates.push((key, value)),
                 StampPair::Content => content_diff = true,
@@ -164,6 +171,33 @@ fn stamp_num(value: &Value) -> Option<i64> {
         return i64::try_from(number).ok();
     }
     value.as_str().and_then(|text| text.trim().parse().ok())
+}
+
+fn is_created_key(key: &str) -> bool {
+    let mut name = String::new();
+    for ch in key.chars() {
+        if ch == '_' || ch == '-' {
+            continue;
+        }
+        name.push(ch.to_ascii_lowercase());
+    }
+    matches!(name.as_str(), "createdat" | "createdtime")
+}
+
+fn created_pair(local: Option<&Value>, remote: Option<&Value>) -> StampPair {
+    match (local, remote) {
+        (None, None) => StampPair::Same,
+        (Some(left), Some(right)) => match (stamp_num(left), stamp_num(right)) {
+            (Some(left_n), Some(right_n)) if left_n == right_n => StampPair::Same,
+            (Some(left_n), Some(right_n)) => StampPair::Max(left_n.min(right_n)),
+            _ if left == right => StampPair::Same,
+            _ => StampPair::Content,
+        },
+        (Some(value), None) | (None, Some(value)) => match stamp_num(value) {
+            Some(number) => StampPair::Max(number),
+            None => StampPair::Content,
+        },
+    }
 }
 
 pub(crate) fn is_origin_key(key: &str) -> bool {
@@ -697,13 +731,18 @@ mod tests {
     }
 
     #[test]
-    fn created_at_is_not_an_update_stamp() {
+    fn created_at_keeps_the_earlier_time_and_is_not_a_conflict() {
         let local = b"{\"name\":\"a\",\"createdAt\":1}";
         let remote = b"{\"name\":\"a\",\"createdAt\":2}";
-        assert!(matches!(
-            fold_update_stamps(local, remote),
-            StampFold::Untouched
-        ));
+        match fold_update_stamps(local, remote) {
+            StampFold::OnlyStamp(body) => {
+                assert_eq!(
+                    String::from_utf8(body).unwrap(),
+                    "{\"name\":\"a\",\"createdAt\":1}"
+                );
+            }
+            other => panic!("expected createdAt to collapse, got {}", kind(&other)),
+        }
     }
 
     #[test]

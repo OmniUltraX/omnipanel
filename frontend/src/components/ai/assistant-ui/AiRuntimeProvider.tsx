@@ -751,9 +751,26 @@ export function AiRuntimeProvider({ children }: { children: ReactNode }) {
     };
 
     try {
-        const backend = resolveBackendForGeneration(inline, convId);
+        let backend = resolveBackendForGeneration(inline, convId);
+        // Agent 目录刷新时会短暂对不上已保存的 cursor::模型，不要立刻当成没配置。
+        if (!backend && inline) {
+          const wanted = useSettingsStore
+            .getState()
+            .aiScenarioTerminalModelSelectionId?.trim();
+          if (wanted) {
+            await new Promise((resolve) => window.setTimeout(resolve, 400));
+            backend = resolveBackendForGeneration(inline, convId);
+          }
+        }
         if (!backend) {
-          throw new Error("请先在设置中配置并选择 AI 模型或 Agent");
+          const wanted = inline
+            ? useSettingsStore.getState().aiScenarioTerminalModelSelectionId?.trim()
+            : "";
+          throw new Error(
+            wanted
+              ? "终端模型暂时不可用，请再试一次"
+              : "请先在设置中配置并选择 AI 模型或 Agent",
+          );
         }
 
         const conversation = useAiStore
