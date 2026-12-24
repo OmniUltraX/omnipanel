@@ -29,7 +29,7 @@ dev-mcp = ["dep:tauri-plugin-mcp-bridge"]
 tauri-build = { version = "2.7.4", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png", "dynamic-acl"] }
+tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png", "dynamic-acl", "macos-private-api"] }
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
