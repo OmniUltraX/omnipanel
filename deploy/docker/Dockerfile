@@ -34,6 +34,8 @@ RUN apt-get -o Acquire::EnableSrvRecords=$APT_ENABLE_SRV_RECORDS update \
 
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+# workspace 列出 native 成员与 gpui 本地补丁；Web 后端不编译它们，但 Cargo 需要这些 manifest 解析 workspace。
+COPY native/crates ./native/crates
 # workspace 成员 sidecar，以及编译期 include_str! 的第一方清单。
 # 云厂商 / Warpgate / Nacos / 官方 Agent 是 download-only，不打进运行时镜像。
 # 官方目录种子（registry.json）供 Web 插件中心回退，不含插件逻辑包。
