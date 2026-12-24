@@ -1,10 +1,24 @@
 :root {
+  /* === 原始实色（材质模式按 alpha 转为半透明） === */
+  --bg-solid: #201d1d;
+  --bg-deeper-solid: #1a1717;
+  --surface-solid: #302c2c;
+  --surface-hover-solid: #3a3636;
+  --surface-active-solid: #444040;
+  --border-solid: #464343;
+  --border-soft-solid: #302c2c;
+
   /* Surface */
-  --bg: #201d1d;
-  --bg-deeper: #1a1717;
-  --surface: #302c2c;
-  --surface-hover: #3a3636;
-  --surface-active: #444040;
+  --bg: var(--bg-solid);
+  --bg-deeper: var(--bg-deeper-solid);
+  /* 最外层窗口框（顶栏/功能栏/状态栏）专用：材质下比内容表面更通透 */
+  --chrome-bg: var(--bg-deeper);
+  /* 内容展示区（数据表格/正文等）专用：材质下是最深的功能区底色 */
+  --content-bg: var(--bg-solid);
+  --grid-stripe-bg: var(--surface);
+  --surface: var(--surface-solid);
+  --surface-hover: var(--surface-hover-solid);
+  --surface-active: var(--surface-active-solid);
 
   /* Foreground — 主文案近白；次要 / 元信息用灰，便于左右层级区分 */
   --fg: #ffffff;
@@ -15,9 +29,17 @@
   --text-secondary: var(--muted);
 
   /* Border */
-  --border: #464343;
-  --border-soft: #302c2c;
-  --border-focus: #007aff;
+  --border: var(--border-solid);
+  --border-soft: var(--border-soft-solid);
+  --border-focus: var(--accent);
+  --border-hairline: rgba(255, 255, 255, 0.06);
+
+  /* Elevation & focus */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32), 0 1px 3px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.48);
+  --focus-ring: color-mix(in srgb, var(--accent) 55%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 28%, transparent);
 
   /* Accent */
   --accent: #007aff;
@@ -43,46 +65,46 @@
   --term-ls-code: #ffe066;
   --term-ls-config: #91a7ff;
 
-  /* === 兼容性别名：将历史代码中未定义的变量统一映射到语义 token === */
-  /* 这样可一次性修复大量因 fallback 为深色而导致的浅色主题问题 */
-  /* —— 背景/表面 —— */
-  --bg-elevated: var(--surface);          /* 抬升的卡片/面板背景 */
-  --bg-panel: var(--surface);             /* 面板背景 */
-  --bg-base: var(--bg);                   /* 最底层背景 */
-  --bg-1: var(--bg-deeper);               /* 编号层级 1（最深） */
-  --panel-bg: var(--surface);             /* 面板背景（panel-bg） */
-  --surface-1: var(--bg-deeper);          /* 编号表面层级 1 */
-  --surface-2: var(--surface);            /* 编号表面层级 2 */
-  --surface-3: var(--surface-hover);      /* 编号表面层级 3 */
-  /* —— 前景/文本 —— */
-  --text-primary: var(--fg);              /* 主要文本 */
-  --text-1: var(--fg);                    /* 编号文本层级 1 */
-  --text-2: var(--fg-2);                  /* 编号文本层级 2 */
-  --text-3: var(--muted);                 /* 编号文本层级 3 */
-  --text-muted: var(--muted);             /* 静音文本 */
-  --text-tertiary: var(--meta);           /* 第三级文本 */
-  --fg-muted: var(--muted);               /* fg 的 muted 别名 */
-  --fg-1: var(--fg);                      /* 编号 fg 层级 1 */
-  --fg-3: var(--meta);                    /* 编号 fg 层级 3 */
-  /* —— 语义色别名 —— */
-  --warning: var(--warn);                 /* warning 与 warn 统一 */
-  --color-warning: var(--warn);           /* color- 前缀的 warning */
-  --color-danger: var(--danger);          /* color- 前缀的 danger */
-  --destructive: var(--danger);           /* shadcn 风格 destructive */
-  --accent-fg: #ffffff;                   /* accent 上的前景色（始终保持白） */
-  --accent-text: var(--accent);           /* accent 文本色 */
-  /* —— 边框别名 —— */
-  --border-color: var(--border);          /* 边框颜色别名 */
-  --border-subtle: var(--border-soft);    /* 细边框 */
-  --border-1: var(--border-soft);         /* 编号边框 1 */
-  /* —— 圆角别名 —— */
-  --radius-md: var(--r-lg);               /* 中等圆角 */
-  --radius-sm: var(--r-md);               /* 小圆角 */
-  --radius-lg: var(--r-lg);               /* 大圆角 */
+  /* === 兼容性别名 === */
+  --bg-elevated: var(--surface);
+  --bg-panel: var(--surface);
+  --bg-base: var(--bg);
+  --bg-1: var(--bg-deeper);
+  --panel-bg: var(--surface);
+  --surface-1: var(--bg-deeper);
+  --surface-2: var(--surface);
+  --surface-3: var(--surface-hover);
+  --text-primary: var(--fg);
+  --text-1: var(--fg);
+  --text-2: var(--fg-2);
+  --text-3: var(--muted);
+  --text-muted: var(--muted);
+  --text-tertiary: var(--meta);
+  --fg-muted: var(--muted);
+  --fg-1: var(--fg);
+  --fg-3: var(--meta);
+  --warning: var(--warn);
+  --color-warning: var(--warn);
+  --color-danger: var(--danger);
+  --destructive: var(--danger);
+  --accent-fg: #ffffff;
+  --accent-text: var(--accent);
+  --border-color: var(--border);
+  --border-subtle: var(--border-soft);
+  --border-1: var(--border-soft);
+  --radius-md: var(--r-lg);
+  --radius-sm: var(--r-md);
+  --radius-lg: var(--r-lg);
 
-  /* Typography */
-  --font-ui: "Maple Mono NF CN", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
-  --font-mono: "Maple Mono NF CN", "Berkeley Mono", "IBM Plex Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", ui-monospace, monospace;
+  /* == Typography（字体族由 appearanceApply 行内覆盖） ==
+   * 默认使用系统原生的比例 UI 字体：Windows 下为 Segoe UI + 微软雅黑 UI，中英文都按系统 hinting 渲染，清晰、自然。
+   * 内置的 Maple Mono 仅作为等宽/终端候选，不再兜底整个界面，避免界面变成等宽字体。
+   */
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  --font-mono-stack: "Cascadia Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", "Maple Mono NF CN", ui-monospace, monospace;
+  --font-mono: var(--font-mono-stack);
+  /* 阅读场景（AI 正文 / 知识库 / 内容预览）默认跟随标准字体 */
+  --font-reading: var(--font-ui);
   /* 表数据：对齐 dbx（Geist 比例体 + 系统中文），避免等宽中文全角偏疏 */
   --font-data-grid: "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
   --font: var(--font-ui);
@@ -90,29 +112,55 @@
   --font-size-sm: 12px;
   --font-size-xs: 11px;
 
-  /* Spacing */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 24px;
-  --sp-8: 32px;
-  --sp-12: 48px;
+  /* == 细粒度密度因子（appearanceApply 行内覆盖） == */
+  --density-scale: 1;
+  --density-nav: 1;
+  --density-control: 1;
+  --density-row: 1;
+  --density-panel: 1;
+
+  /* Spacing：跟随主系数 */
+  --sp-1: calc(4px * var(--density-scale));
+  --sp-2: calc(8px * var(--density-scale));
+  --sp-3: calc(12px * var(--density-scale));
+  --sp-4: calc(16px * var(--density-scale));
+  --sp-5: calc(20px * var(--density-scale));
+  --sp-6: calc(24px * var(--density-scale));
+  --sp-8: calc(32px * var(--density-scale));
+  --sp-12: calc(48px * var(--density-scale));
+
+  /* 语义控件令牌：按分区因子派生 */
+  --control-h-sm: calc(24px * var(--density-control));
+  --control-h-md: calc(30px * var(--density-control));
+  --control-h-lg: calc(36px * var(--density-control));
+  --control-pad-x: calc(10px * var(--density-control));
+  --row-py: calc(12px * var(--density-control));
+  --menu-item-h: calc(28px * var(--density-control));
+
+  --topbar-h: calc(44px * var(--density-nav));
+  --sidebar-item-size: calc(40px * var(--density-nav));
+  --sidebar-pad-y: calc(12px * var(--density-nav));
+  --tab-h: calc(32px * var(--density-nav));
+  --statusbar-h: calc(24px * var(--density-nav));
+
+  --tree-row-h: calc(26px * var(--density-row));
+  --list-row-h: calc(30px * var(--density-row));
+  --table-row-h: calc(28px * var(--density-row));
+
+  --panel-header-h: calc(34px * var(--density-panel));
+  --panel-pad: calc(16px * var(--density-panel));
+  --card-pad: calc(14px * var(--density-panel));
 
   /* Radius */
   --r-sm: 4px;
   --r-md: 6px;
   --r-lg: 8px;
 
-  /* Sidebar */
-  --sidebar-w: 56px;
+  /* Sidebar：窄轨宽度随导航区密度缩放，避免紧凑模式下图标两侧留白过大 */
+  --sidebar-w: calc(56px * var(--density-nav));
   --sidebar-expanded: 220px;
 
-  /* Topbar */
-  --topbar-h: 44px;
-
-  /* Workbench layout (design/database.html, ssh.html, server.html) */
+  /* Workbench layout */
   --resource-rail-w: 260px;
   --resource-rail-min-w: 220px;
   --schema-panel-w: 280px;
@@ -129,7 +177,7 @@
   /* 终端 AI 卡片阴影（暗色保留轻微浮起感） */
   --term-ai-card-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
 
-  /* Layering — SubWindow 与其上方的 portaled 弹出层 */
+  /* Layering */
   --z-subwindow-overlay: 1200;
   --z-subwindow-popover: 1300;
   --z-dialog: 1400;
@@ -144,14 +192,14 @@
 
 /* Light theme */
 [data-theme="light"] {
-  /* Surface */
-  --bg: #f5f5f7;
-  --bg-deeper: #e8e8ed;
-  --surface: #ffffff;
-  --surface-hover: #f0f0f2;
-  --surface-active: #e5e5ea;
+  --bg-solid: #f5f5f7;
+  --bg-deeper-solid: #e8e8ed;
+  --surface-solid: #ffffff;
+  --surface-hover-solid: #f0f0f2;
+  --surface-active-solid: #e5e5ea;
+  --border-solid: #d2d2d7;
+  --border-soft-solid: #e8e8ed;
 
-  /* Foreground */
   --fg: #1d1d1f;
   --fg-2: #3a3a3c;
   --muted: #636366;
@@ -159,18 +207,17 @@
   --fg-subtle: var(--muted);
   --text-secondary: var(--muted);
 
-  /* Border */
-  --border: #d2d2d7;
-  --border-soft: #e8e8ed;
-  --border-focus: #007aff;
+  --border-focus: var(--accent);
+  --border-hairline: rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.18);
 
-  /* Accent */
   --accent: #007aff;
   --accent-hover: #0056b3;
   --accent-active: #004085;
   --accent-soft: rgba(0, 122, 255, 0.1);
 
-  /* Semantic */
   --success: #34c759;
   --success-soft: rgba(52, 199, 89, 0.1);
   --warn: #ff9500;
@@ -188,44 +235,105 @@
   --term-ls-code: #a8810c;
   --term-ls-config: #6f42c1;
 
-  /* === 兼容性别名：浅色主题下，编号/历史变量名全部映射到浅色 token === */
-  /* —— 背景/表面 —— */
-  --bg-elevated: var(--surface);
-  --bg-panel: var(--surface);
-  --bg-base: var(--bg);
-  --bg-1: var(--bg-deeper);
-  --panel-bg: var(--surface);
-  --surface-1: var(--bg-deeper);
-  --surface-2: var(--surface);
-  --surface-3: var(--surface-hover);
-  /* —— 前景/文本 —— */
-  --text-primary: var(--fg);
-  --text-1: var(--fg);
-  --text-2: var(--fg-2);
-  --text-3: var(--muted);
-  --text-muted: var(--muted);
-  --text-tertiary: var(--meta);
-  --fg-muted: var(--muted);
-  --fg-1: var(--fg);
-  --fg-3: var(--meta);
-  /* —— 语义色别名 —— */
-  --warning: var(--warn);
-  --color-warning: var(--warn);
-  --color-danger: var(--danger);
-  --destructive: var(--danger);
-  --accent-fg: #ffffff;
-  --accent-text: var(--accent);
-  /* —— 边框别名 —— */
-  --border-color: var(--border);
-  --border-subtle: var(--border-soft);
-  --border-1: var(--border-soft);
-  /* —— 圆角别名 —— */
-  --radius-md: var(--r-lg);
-  --radius-sm: var(--r-md);
-  --radius-lg: var(--r-lg);
-
   /* 浅色终端 AI 块：扁平，无投影（与设计系统一致） */
   --term-ai-card-shadow: none;
 
   color-scheme: light;
+}
+
+/* === 窗口材质：分层单层半透明表面系统 ===
+ * 材质开启时 body 保持完全透明，由 DWM 提供窗口背后的亚克力/云母模糊底；
+ * 前端各区域只允许“单层”叠加半透明底色，避免多层 alpha 相乘后变成实色。
+ * 不透明度滑块 50%（通透）→ 100%（实色），精确缓动由 appearanceApply 写入内联
+ * --mat-*-a（外围 chrome 低于内容区，文字本身始终是实色）。
+ * 只有最外层窗口框使用 --chrome-bg（chrome 层）；--bg / --bg-deeper / --surface 等
+ * 内容表面保持高不透明度，尤其是 --bg-deeper 接近实色，保证菜单/弹层/吸顶行不出现下层文字重影。
+ * 下面的 floor / 斜率公式仅作首屏无脚本兜底，口径与 computeMaterialLayerAlphas 对齐。
+ * 不同角色使用不同的透明度下限（即“通透极限”，可在 外观 → 窗口材质 中逐层配置）：
+ *   chrome（顶栏/标签栏/功能栏/状态栏）最通透 → bg（侧栏面板）→ surface（工具栏/卡片）→ overlay（浮层）→ content（内容展示区）最清晰
+ * - Mica / Mica Alt：更接近系统云母，底色更实、颗粒更细
+ * - Acrylic：更通透、高饱和、强颗粒，模拟 Windows 亚克力
+ * - Blur：奶雾感模糊，中间通透度
+ */
+html[data-window-material]:not([data-window-material="none"]) {
+  --mat-t: calc((var(--material-alpha, 80%) - 50%) * 1.6);
+
+  --material-floor-chrome: 16%;
+  --material-floor-bg: 82%;
+  --material-floor-surface: 91%;
+  --material-floor-content: 97%;
+  --material-floor-overlay: 95%;
+
+  --mat-chrome-a: clamp(0%, calc(var(--material-floor-chrome) + var(--mat-t) * 0.84), 100%);
+  --mat-bg-a: clamp(0%, calc(var(--material-floor-bg) + var(--mat-t) * 0.18), 100%);
+  --mat-deeper-a: clamp(0%, calc(var(--material-floor-content) + 1% + var(--mat-t) * 0.01), 100%);
+  --mat-surface-a: clamp(0%, calc(var(--material-floor-surface) + var(--mat-t) * 0.09), 100%);
+  --mat-surface-hover-a: clamp(0%, calc(var(--material-floor-surface) + 6% + var(--mat-t) * 0.06), 100%);
+  --mat-surface-active-a: clamp(0%, calc(var(--material-floor-surface) + 12% + var(--mat-t) * 0.05), 100%);
+  --mat-content-a: clamp(0%, calc(var(--material-floor-content) + var(--mat-t) * 0.03), 100%);
+  --mat-overlay-a: clamp(0%, calc(var(--material-floor-overlay) + var(--mat-t) * 0.05), 100%);
+
+  --material-blur: 28px;
+  --material-saturate: 1.4;
+  --material-grain: 0.045;
+
+  --bg: color-mix(in srgb, var(--bg-solid) var(--mat-bg-a), transparent);
+  --bg-deeper: color-mix(in srgb, var(--bg-deeper-solid) var(--mat-deeper-a), transparent);
+  /* 外层 chrome 使用平铺的半透明底色，不叠加顶部白色高光渐变，避免出现“液态玻璃”弧光 */
+  --chrome-bg: color-mix(in srgb, var(--bg-deeper-solid) var(--mat-chrome-a), transparent);
+  --content-bg: color-mix(in srgb, var(--bg-solid) var(--mat-content-a), transparent);
+  --surface: color-mix(in srgb, var(--surface-solid) var(--mat-surface-a), transparent);
+  --surface-hover: color-mix(in srgb, var(--surface-hover-solid) var(--mat-surface-hover-a), transparent);
+  --surface-active: color-mix(in srgb, var(--surface-active-solid) var(--mat-surface-active-a), transparent);
+  --border: color-mix(in srgb, var(--border-solid) 68%, transparent);
+  --border-soft: color-mix(in srgb, var(--border-soft-solid) 50%, transparent);
+  --border-hairline: rgba(255, 255, 255, 0.10);
+}
+
+html[data-window-material="mica"]:not([data-window-material="none"]) {
+  --material-floor-chrome: 32%;
+  --material-floor-bg: 85%;
+  --material-floor-surface: 92%;
+  --material-floor-content: 97%;
+  --material-floor-overlay: 95%;
+  --material-blur: 24px;
+  --material-saturate: 1.3;
+  --material-grain: 0.03;
+}
+
+html[data-window-material="mica-alt"]:not([data-window-material="none"]) {
+  --material-floor-chrome: 38%;
+  --material-floor-bg: 87%;
+  --material-floor-surface: 94%;
+  --material-floor-content: 98%;
+  --material-floor-overlay: 96%;
+  --material-blur: 26px;
+  --material-saturate: 1.42;
+  --material-grain: 0.045;
+}
+
+html[data-window-material="acrylic"]:not([data-window-material="none"]) {
+  --material-floor-chrome: 16%;
+  --material-floor-bg: 82%;
+  --material-floor-surface: 91%;
+  --material-floor-content: 97%;
+  --material-floor-overlay: 95%;
+  --material-blur: 32px;
+  --material-saturate: 1.8;
+  --material-grain: 0.075;
+}
+
+html[data-window-material="blur"]:not([data-window-material="none"]) {
+  --material-floor-chrome: 26%;
+  --material-floor-bg: 83%;
+  --material-floor-surface: 92%;
+  --material-floor-content: 97%;
+  --material-floor-overlay: 95%;
+  --material-blur: 30px;
+  --material-saturate: 1.22;
+  --material-grain: 0.045;
+}
+
+html[data-theme="light"][data-window-material]:not([data-window-material="none"]) {
+  --border-hairline: rgba(0, 0, 0, 0.07);
 }

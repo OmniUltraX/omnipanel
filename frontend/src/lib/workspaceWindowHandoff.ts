@@ -18,6 +18,7 @@ import {
   type Theme,
   type UiDensity,
 } from "../stores/settingsStore";
+import type { WindowMaterialLayerFloorsOverride } from "./windowMaterial";
 import { ensureTerminalTabFromSnapshot } from "./workspaceTabActions";
 import {
   collectAllTabStatesForHandoff,
@@ -49,9 +50,24 @@ export interface WorkspaceWindowDockHandoff {
 export interface WorkspaceWindowSettingsHandoff {
   theme: Theme;
   accentColor: AccentColor;
+  customAccentHex?: string;
   locale: Locale;
   uiScale: number;
   uiDensity: UiDensity;
+  densityScale?: number;
+  densityRegions?: { nav: number; control: number; row: number; panel: number };
+  sidebarPosition?: "left" | "right";
+  uiFontFamily?: string;
+  uiFontSize?: number;
+  monoFontFamily?: string;
+  readingFontFamily?: string;
+  dataGridFontFamily?: string;
+  terminalFontMode?: "custom" | "mono";
+  codeFontMode?: "custom" | "mono";
+  windowMaterial?: "none" | "mica" | "mica-alt" | "acrylic" | "blur";
+  windowMaterialOpacity?: number;
+  windowMaterialLayerFloors?: WindowMaterialLayerFloorsOverride;
+  motionLevel?: "full" | "reduced" | "off";
 }
 
 export interface WorkspaceWindowHandoff {
@@ -147,9 +163,24 @@ function collectSettingsHandoff(): WorkspaceWindowSettingsHandoff {
   return {
     theme: s.theme,
     accentColor: s.accentColor,
+    customAccentHex: s.customAccentHex,
     locale: s.locale,
     uiScale: s.uiScale,
     uiDensity: s.uiDensity,
+    densityScale: s.densityScale,
+    densityRegions: s.densityRegions,
+    sidebarPosition: s.sidebarPosition,
+    uiFontFamily: s.uiFontFamily,
+    uiFontSize: s.uiFontSize,
+    monoFontFamily: s.monoFontFamily,
+    readingFontFamily: s.readingFontFamily,
+    dataGridFontFamily: s.dataGridFontFamily,
+    terminalFontMode: s.terminalFontMode,
+    codeFontMode: s.codeFontMode,
+    windowMaterial: s.windowMaterial,
+    windowMaterialOpacity: s.windowMaterialOpacity,
+    windowMaterialLayerFloors: s.windowMaterialLayerFloors,
+    motionLevel: s.motionLevel,
   };
 }
 
@@ -237,11 +268,28 @@ async function readHandoffFromFile(
 function applySettingsHandoff(settings: WorkspaceWindowSettingsHandoff | undefined): void {
   if (!settings) return;
   const store = useSettingsStore.getState();
-  store.setTheme(settings.theme);
-  store.setAccentColor(settings.accentColor);
-  store.setLocale(settings.locale);
-  store.setUiScale(settings.uiScale);
-  store.setUiDensity(settings.uiDensity);
+  store.applyAppearancePatch({
+    theme: settings.theme,
+    accentColor: settings.accentColor,
+    customAccentHex: settings.customAccentHex,
+    locale: settings.locale,
+    uiScale: settings.uiScale,
+    uiDensity: settings.uiDensity,
+    densityScale: settings.densityScale,
+    densityRegions: settings.densityRegions,
+    sidebarPosition: settings.sidebarPosition,
+    uiFontFamily: settings.uiFontFamily,
+    uiFontSize: settings.uiFontSize,
+    monoFontFamily: settings.monoFontFamily,
+    readingFontFamily: settings.readingFontFamily,
+    dataGridFontFamily: settings.dataGridFontFamily,
+    terminalFontMode: settings.terminalFontMode,
+    codeFontMode: settings.codeFontMode,
+    windowMaterial: settings.windowMaterial,
+    windowMaterialOpacity: settings.windowMaterialOpacity,
+    windowMaterialLayerFloors: settings.windowMaterialLayerFloors,
+    motionLevel: settings.motionLevel,
+  });
 }
 
 function applyWorkspacesHandoff(

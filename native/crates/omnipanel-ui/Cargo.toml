@@ -1,0 +1,10 @@
+[package]
+name = "omnipanel-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "OmniPanel native design system v1: tokens, icons, chrome widgets and UiBridge (no business crate dependencies)."
+
+[dependencies]
+gpui-kit = { version = "=1.0.0", default-features = true }
+tokio.workspace = true

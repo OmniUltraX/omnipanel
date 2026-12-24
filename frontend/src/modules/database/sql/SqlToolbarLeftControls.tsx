@@ -283,7 +283,10 @@ export function SqlToolbarLeftControls({
           <input
             className="input"
             value={sqlEditorFontFamily}
-            onChange={(e) => setDatabaseSettings({ sqlEditorFontFamily: e.target.value })}
+            onChange={(e) => {
+              setDatabaseSettings({ sqlEditorFontFamily: e.target.value });
+              useSettingsStore.getState().setCodeFontMode("custom");
+            }}
           />
         </label>
         <label className="sql-toolbar-popover__field">

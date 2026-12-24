@@ -8,6 +8,7 @@ import {
   useTerminalStore,
 } from "../../stores/terminalStore";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { resolveTerminalFontStack } from "../../lib/appearanceFonts";
 import type { WorkspaceResource } from "../../lib/resourceRegistry";
 import type { TerminalBlock } from "../../stores/blocksStore";
 import {
@@ -127,7 +128,7 @@ export function TerminalView({
       cursorBlink: settings.terminalCursorBlink,
       cursorStyle: settings.terminalCursorStyle,
       fontSize: settings.terminalFontSize,
-      fontFamily: `"${settings.terminalFontFamily}", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace`,
+      fontFamily: resolveTerminalFontStack(settings),
       lineHeight: settings.terminalLineHeight,
       theme: getTerminalTheme(resolveActiveAppTheme()),
       scrollback: settings.terminalScrollback,

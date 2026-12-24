@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OmniPanel 项目工作区 · 线框图 v1</title>
+<style>
+/* ============================================================
+   设计令牌：沿用 native/crates/omnipanel-ui/src/tokens.rs
+   ============================================================ */
+:root {
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", "Consolas", "Microsoft YaHei UI", monospace;
+  --accent: #007aff;
+  --accent-hover: #0062cc;
+  --accent-soft: rgba(0, 122, 255, 0.10);
+  --success: #34c759;
+  --warn: #ff9500;
+  --danger: #ff3b30;
+  --radius: 3px;
+}
+body[data-theme="light"] {
+  --page: #e8e8ee;
+  --win-border: rgba(49, 49, 56, 0.18);
+  --win-bg: rgba(245, 245, 247, 0.82);
+  --win-shadow: 0 28px 80px rgba(25, 30, 48, 0.26), 0 2px 8px rgba(25, 30, 48, 0.10);
+  --bg: #f5f5f7;
+  --bg-deep: #eeeef2;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-2: #f6f6f8;
+  --surface-hover: #f0f0f2;
+  --surface-active: #e5e5ea;
+  --panel: rgba(255, 255, 255, 0.74);
+  --glass: rgba(245, 245, 247, 0.66);
+  --glass-strong: rgba(255, 255, 255, 0.78);
+  --fg: #1d1d1f;
+  --fg-2: #3a3a3c;
+  --muted: #636366;
+  --meta: #8e8e93;
+  --border: #dcdce3;
+  --border-soft: #e8e8ed;
+  --term-bg: #ffffff;
+  --term-fg: #1d1d1f;
+  --term-bar: #f6f6f8;
+  --term-muted: #8e8e93;
+  --term-dim: #636366;
+  --term-blue: #007aff;
+  --term-green: #1f9d4c;
+  --term-red: #d93025;
+  --term-yellow: #a15c00;
+  --sql-bg: #fbfbfd;
+  --code-bg: #f2f3f5;
+  --approval-bg: rgba(52, 199, 89, 0.07);
+  --approval-border: rgba(36, 138, 76, 0.42);
+  --shadow-pop: 0 14px 36px rgba(20, 24, 40, 0.18);
+  --toast-bg: #1d1d1f;
+  --toast-fg: #ffffff;
+  --toolbar-bg: rgba(255, 255, 255, 0.86);
+  --desktop-a: #cfd8f8;
+  --desktop-b: #f4ded0;
+  --desktop-c: #d9efe6;
+}
+body[data-theme="dark"] {
+  --page: #111011;
+  --win-border: rgba(255, 255, 255, 0.12);
+  --win-bg: rgba(32, 29, 29, 0.84);
+  --win-shadow: 0 28px 80px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --bg: #201d1d;
+  --bg-deep: #1a1717;
+  --surface: #302c2c;
+  --surface-solid: #2b2727;
+  --surface-2: #2b2727;
+  --surface-hover: #3a3636;
+  --surface-active: #444040;
+  --panel: rgba(48, 44, 44, 0.62);
+  --glass: rgba(32, 29, 29, 0.62);
+  --glass-strong: rgba(48, 44, 44, 0.74);
+  --fg: #ffffff;
+  --fg-2: #e8e8ed;
+  --muted: #a1a1a6;
+  --meta: #8e8e93;
+  --border: #464343;
+  --border-soft: #3a3636;
+  --accent: #0a84ff;
+  --accent-hover: #3396ff;
+  --accent-soft: rgba(10, 132, 255, 0.16);
+  --term-bg: #141212;
+  --term-fg: #e8e8ed;
+  --term-bar: #1d1a1a;
+  --term-muted: #8e8e93;
+  --term-dim: #a1a1a6;
+  --term-blue: #5ac8fa;
+  --term-green: #30d158;
+  --term-red: #ff6961;
+  --term-yellow: #ffd60a;
+  --sql-bg: #1b1818;
+  --code-bg: #1f1c1c;
+  --approval-bg: rgba(48, 209, 88, 0.08);
+  --approval-border: rgba(48, 209, 88, 0.40);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --toast-bg: #f5f5f7;
+  --toast-fg: #1d1d1f;
+  --toolbar-bg: rgba(43, 39, 39, 0.9);
+  --desktop-a: #26304d;
+  --desktop-b: #4a3528;
+  --desktop-c: #1f3b35;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--fg);
+  background: var(--page);
+  min-width: 1200px;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font-family: inherit; color: inherit; }
+button { cursor: pointer; border: none; background: none; padding: 0; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+::selection { background: var(--accent-soft); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(142, 142, 147, 0.36); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ============================================================
+   页面外壳 / 原型控制条
+   ============================================================ */
+.page { padding: 16px 24px 28px; max-width: 1440px; margin: 0 auto; }
+.proto-bar {
+  display: flex; align-items: center; gap: 18px;
+  background: var(--toolbar-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 18px;
+  backdrop-filter: blur(16px);
+  position: relative; z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 9px; min-width: 250px; }
+.brand-mark {
+  width: 26px; height: 26px; border-radius: 5px;
+  background: linear-gradient(145deg, #339dff, #0062d6);
+  color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+}
+.brand-text strong { display: block; font-size: 12.5px; letter-spacing: .01em; }
+.brand-text span { display: block; font-size: 10.5px; color: var(--meta); margin-top: 1px; }
+.screen-tabs { display: flex; align-items: center; gap: 2px; background: var(--bg-deep); border: 1px solid var(--border-soft); border-radius: 5px; padding: 2px; }
+.proto-tab {
+  height: 26px; padding: 0 12px; border-radius: 3px; font-size: 11.5px; color: var(--muted);
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.proto-tab b { font-size: 10px; font-weight: 600; opacity: .6; font-family: var(--font-mono); }
+.proto-tab:hover { color: var(--fg); background: var(--surface-hover); }
+.proto-tab.active { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; }
+.proto-tab.active b { color: var(--accent); opacity: 1; }
+.proto-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.tool-btn {
+  height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--surface); font-size: 11px; color: var(--fg-2); display: inline-flex; align-items: center; gap: 5px;
+}
+.tool-btn:hover { background: var(--surface-hover); }
+.tool-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+/* 桌面背景：用来展示窗口亚克力 */
+.stage { position: relative; }
+.wallpaper {
+  position: absolute; inset: -14px -18px -22px; border-radius: 14px; overflow: hidden; z-index: 0;
+  background:
+    radial-gradient(520px 360px at 12% 8%, var(--desktop-a), transparent 68%),
+    radial-gradient(620px 420px at 88% 16%, var(--desktop-b), transparent 70%),
+    radial-gradient(560px 420px at 55% 105%, var(--desktop-c), transparent 72%),
+    var(--page);
+}
+.wallpaper::after {
+  content: ""; position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(127,127,140,.18) 0.6px, transparent 0.6px);
+  background-size: 18px 18px; opacity: .35;
+}
+
+/* ============================================================
+   应用窗口
+   ============================================================ */
+.app-window {
+  position: relative; z-index: 2;
+  width: 100%; max-width: 1280px; height: 766px; margin: 0 auto;
+  display: flex; flex-direction: column;
+  border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--win-border);
+  background: var(--win-bg);
+  box-shadow: var(--win-shadow);
+  backdrop-filter: blur(30px) saturate(1.45);
+  -webkit-backdrop-filter: blur(30px) saturate(1.45);
+}
+body[data-theme="light"] .app-window {
+  background: linear-gradient(180deg, rgba(250,250,252,.86), rgba(243,243,246,.80));
+}
+body[data-theme="dark"] .app-window {
+  background: linear-gradient(180deg, rgba(38,34,34,.86), rgba(30,27,27,.82));
+}
+
+/* 标题栏（拖动区） */
+.titlebar {
+  position: relative;
+  height: 32px; flex: 0 0 32px;
+  display: flex; align-items: center;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--glass);
+  padding-left: 8px;
+  user-select: none;
+}
+.tb-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.project-switch {
+  height: 24px; max-width: 310px; padding: 0 7px 0 4px; border-radius: 4px;
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+}
+.project-switch:hover { background: var(--surface-hover); }
+.logo-mark {
+  width: 18px; height: 18px; border-radius: 4px; flex: 0 0 18px;
+  background: linear-gradient(145deg, #339dff, #0062d6);
+  color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 10.5px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.34);
+}
+.tb-project-name { font-weight: 650; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-project-meta { color: var(--meta); font-size: 11px; white-space: nowrap; }
+.chev { width: 10px; height: 10px; color: var(--meta); flex: 0 0 auto; }
+.env-chip {
+  height: 18px; padding: 0 6px; border-radius: 3px; border: 1px solid var(--border-soft);
+  color: var(--muted); background: var(--surface-2); font-size: 10.5px; display: inline-flex; align-items: center; white-space: nowrap;
+}
+.tb-drag { flex: 1; height: 100%; }
+.tb-right { display: flex; align-items: center; gap: 6px; height: 100%; }
+.ai-status {
+  height: 22px; padding: 0 8px; border-radius: 3px; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; color: var(--muted);
+}
+.ai-status:hover { background: var(--surface-hover); }
+.ai-status.running { color: var(--fg-2); }
+.pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 2px rgba(52,199,89,.15); }
+.ai-status.running .pulse-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(0,122,255,0); } }
+.cmd-trigger {
+  height: 22px; width: 212px; border-radius: 4px; border: 1px solid var(--border-soft);
+  background: var(--surface-2); color: var(--meta); font-size: 11px;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 8px;
+}
+.cmd-trigger:hover { border-color: var(--border); color: var(--muted); }
+.cmd-trigger kbd {
+  font-family: var(--font-mono); font-size: 10px; border: 1px solid var(--border); background: var(--surface);
+  border-radius: 3px; padding: 0 4px; line-height: 16px; color: var(--meta);
+}
+.win-controls { display: flex; align-items: stretch; height: 100%; margin-left: 2px; }
+.win-controls button { width: 40px; height: 32px; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+.win-controls button:hover { background: var(--surface-hover); color: var(--fg); }
+.win-controls button.close:hover { background: #e81123; color: #fff; }
+
+/* 主体 */
+.app-body { flex: 1; min-height: 0; display: flex; }
+.global-rail {
+  position: relative; width: 40px; flex: 0 0 40px;
+  border-right: 1px solid var(--border-soft);
+  background: var(--glass);
+  display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+  padding: 6px 0 8px;
+}
+.rail-group { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.rail-btn {
+  position: relative; width: 30px; height: 30px; border-radius: 4px;
+  display: grid; place-items: center; color: var(--muted);
+}
+.rail-btn:hover { background: var(--surface-hover); color: var(--fg); }
+.rail-btn.active { background: var(--accent-soft); color: var(--accent); }
+.rail-btn.active::before { content: ""; position: absolute; left: -5px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--accent); }
+.rail-btn svg { width: 15px; height: 15px; }
+.rail-badge {
+  position: absolute; top: 2px; right: 1px; min-width: 13px; height: 13px; border-radius: 7px;
+  background: var(--accent); color: #fff; font-size: 9px; font-weight: 700; display: grid; place-items: center; padding: 0 3px;
+  border: 1.5px solid var(--bg);
+}
+.rail-ext { position: absolute; right: 3px; bottom: 2px; font-size: 9px; line-height: 1; color: var(--meta); }
+.rail-avatar {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-active); color: var(--fg-2); font-size: 10px; font-weight: 600; border: 1px solid var(--border-soft);
+}
+
+/* 项目侧栏 */
+.project-sidebar {
+  position: relative; width: 240px; flex: 0 0 240px; min-height: 0;
+  border-right: 1px solid var(--border-soft);
+  background: var(--glass);
+  display: flex; flex-direction: column;
+}
+.sb-head { padding: 12px 10px 10px 12px; border-bottom: 1px solid var(--border-soft); }
+.sb-project-row { display: flex; align-items: flex-start; gap: 9px; }
+.sb-project-icon {
+  width: 28px; height: 28px; border-radius: 5px; flex: 0 0 28px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 12px; border: 1px solid rgba(0,122,255,.18);
+}
+.sb-project-name { font-size: 12.5px; font-weight: 650; line-height: 1.35; }
+.sb-project-goal { font-size: 10.5px; color: var(--muted); line-height: 1.5; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.icon-btn { width: 22px; height: 22px; border-radius: 3px; display: grid; place-items: center; color: var(--meta); flex: 0 0 auto; }
+.icon-btn:hover { background: var(--surface-hover); color: var(--fg); }
+.sb-scroll { flex: 1; overflow-y: auto; padding: 6px 6px 8px; }
+.sb-section { margin-top: 8px; }
+.sb-section:first-child { margin-top: 2px; }
+.sb-section-head {
+  height: 24px; padding: 0 6px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 10px; font-weight: 600; letter-spacing: .06em; color: var(--meta); text-transform: uppercase;
+}
+.mini-btn { width: 18px; height: 18px; border-radius: 3px; display: grid; place-items: center; color: var(--meta); font-size: 13px; line-height: 1; }
+.mini-btn:hover { background: var(--surface-hover); color: var(--fg); }
+.sb-item {
+  display: flex; align-items: flex-start; gap: 7px; padding: 6px 6px; border-radius: 4px; cursor: pointer; min-height: 30px;
+}
+.sb-item:hover { background: var(--surface-hover); }
+.sb-item.active { background: var(--surface-active); }
+.sb-item-main { min-width: 0; flex: 1; }
+.sb-item-title { font-size: 11.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.sb-item-sub { font-size: 10px; color: var(--meta); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; margin-top: 5px; background: var(--meta); }
+.status-dot.running { background: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.status-dot.warn { background: var(--warn); }
+.status-dot.online { background: var(--success); }
+.status-dot.danger { background: var(--danger); }
+.status-dot.idle { background: var(--meta); }
+.sb-resource {
+  display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 4px; cursor: default;
+}
+.sb-resource:hover { background: var(--surface-hover); }
+.type-chip {
+  width: 26px; height: 18px; border-radius: 3px; flex: 0 0 26px; display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; letter-spacing: .02em;
+  border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--muted);
+}
+.type-chip.ssh { color: #0a7c4a; background: rgba(52,199,89,.10); border-color: rgba(52,199,89,.22); }
+.type-chip.db { color: #7a4cc2; background: rgba(175,130,255,.12); border-color: rgba(175,130,255,.24); }
+.type-chip.dir { color: #9a6512; background: rgba(255,159,10,.12); border-color: rgba(255,159,10,.25); }
+.type-chip.svc { color: #0b6bcb; background: rgba(0,122,255,.10); border-color: rgba(0,122,255,.22); }
+body[data-theme="dark"] .type-chip.ssh { color: #5ee08b; }
+body[data-theme="dark"] .type-chip.db { color: #c7a6ff; }
+body[data-theme="dark"] .type-chip.dir { color: #ffc266; }
+body[data-theme="dark"] .type-chip.svc { color: #6db9ff; }
+.res-main { min-width: 0; flex: 1; }
+.res-name { font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); }
+.res-sub { font-size: 9.5px; color: var(--meta); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-file { display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 4px; font-size: 11px; color: var(--fg-2); cursor: default; }
+.sb-file:hover { background: var(--surface-hover); }
+.sb-file .file-ico { color: var(--accent); font-size: 10px; }
+.sb-add-resource {
+  width: 100%; height: 26px; margin-top: 3px; border-radius: 4px; border: 1px dashed var(--border);
+  color: var(--muted); font-size: 10.5px; display: flex; align-items: center; justify-content: center; gap: 4px;
+}
+.sb-add-resource:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.sb-footer { padding: 7px 8px; border-top: 1px solid var(--border-soft); }
+.tauri-link {
+  width: 100%; height: 27px; border-radius: 4px; border: 1px solid var(--border-soft); background: var(--surface-2);
+  font-size: 10.5px; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.tauri-link:hover { color: var(--fg); border-color: var(--border); background: var(--surface); }
+.tauri-link b { font-weight: 500; color: var(--meta); }
+
+/* 主区 */
+.main-area { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; }
+.screen { display: none; flex: 1; min-width: 0; min-height: 0; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* ============================================================
+   01 项目首页
+   ============================================================ */
+.home-scroll { flex: 1; overflow-y: auto; padding: 26px 38px 24px; }
+.home-inner { max-width: 1000px; margin: 0 auto; }
+.home-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+.eyebrow { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--meta); font-weight: 600; }
+.home-head h1 { margin: 7px 0 0; font-size: 24px; line-height: 1.2; letter-spacing: -.02em; font-weight: 650; }
+.home-goal { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; max-width: 600px; }
+.home-meta { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding-bottom: 4px; }
+.meta-pill {
+  height: 22px; padding: 0 8px; border: 1px solid var(--border-soft); background: var(--panel); border-radius: 3px;
+  display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); white-space: nowrap;
+}
+.meta-pill .status-dot { margin-top: 0; }
+
+.ai-hero {
+  position: relative; margin-top: 22px; padding: 12px 14px 11px;
+  border: 1px solid rgba(0,122,255,.28); border-radius: 7px;
+  background: var(--panel);
+  box-shadow: 0 10px 32px rgba(0, 85, 190, 0.08), inset 0 1px 0 rgba(255,255,255,.28);
+  backdrop-filter: blur(14px);
+}
+body[data-theme="dark"] .ai-hero { box-shadow: 0 12px 36px rgba(0,0,0,.32); }
+.ai-hero-top { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--fg-2); font-weight: 600; }
+.ai-orb {
+  width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; flex: 0 0 20px;
+  background: linear-gradient(145deg, #3ba3ff, #0062d6); color: #fff; font-size: 10px; font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35);
+}
+.ai-orb.sm { width: 17px; height: 17px; border-radius: 4px; font-size: 9px; flex-basis: 17px; }
+.ai-orb.xs { width: 14px; height: 14px; border-radius: 3px; font-size: 8px; flex-basis: 14px; }
+.context-chip {
+  margin-left: 4px; height: 20px; padding: 0 7px; border-radius: 3px; background: var(--accent-soft); color: var(--accent);
+  font-size: 10px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px;
+}
+.ai-hero textarea {
+  display: block; width: 100%; height: 66px; margin: 9px 0 4px; padding: 0; border: none; outline: none; resize: none;
+  background: transparent; font-size: 14px; line-height: 1.6; color: var(--fg);
+}
+.ai-hero textarea::placeholder { color: var(--meta); }
+.ai-hero-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border-soft); padding-top: 9px; }
+.quick-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.quick-chip {
+  height: 22px; padding: 0 7px; border-radius: 3px; border: 1px solid var(--border-soft); background: var(--surface-2);
+  font-size: 10.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px;
+}
+.quick-chip:hover { color: var(--fg); border-color: var(--border); background: var(--surface); }
+.primary-btn {
+  height: 28px; padding: 0 12px; border-radius: 4px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0, 60, 140, 0.2);
+}
+.primary-btn:hover { background: var(--accent-hover); }
+.primary-btn.sm { height: 25px; padding: 0 10px; font-size: 11px; }
+.ghost-btn {
+  height: 26px; padding: 0 9px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface);
+  font-size: 11px; color: var(--fg-2); display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+}
+.ghost-btn:hover { background: var(--surface-hover); }
+.ghost-btn.sm { height: 24px; padding: 0 8px; font-size: 10.5px; }
+.link-btn { font-size: 10.5px; color: var(--accent); padding: 2px 4px; border-radius: 3px; }
+.link-btn:hover { background: var(--accent-soft); }
+
+.home-grid { display: grid; grid-template-columns: 1.32fr 1fr; gap: 12px; margin-top: 14px; }
+.panel {
+  border: 1px solid var(--border-soft); background: var(--panel); border-radius: 6px; padding: 11px 12px 9px;
+  backdrop-filter: blur(12px); min-width: 0;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; height: 22px; margin-bottom: 5px; }
+.panel-head h2 { margin: 0; font-size: 11px; font-weight: 650; letter-spacing: .02em; color: var(--fg-2); }
+.task-card {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 8px 6px; margin: 0 -6px; border-radius: 4px; border-top: 1px solid var(--border-soft); cursor: pointer;
+}
+.task-card:first-of-type { border-top: none; }
+.task-card:hover { background: var(--surface-hover); }
+.task-main { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+.task-main strong { display: block; font-size: 11.5px; font-weight: 600; line-height: 1.4; }
+.task-main p { margin: 2px 0 0; font-size: 10.5px; line-height: 1.5; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; padding-top: 1px; }
+.tag { height: 18px; padding: 0 5px; border-radius: 3px; font-size: 9.5px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.tag.blue { background: var(--accent-soft); color: var(--accent); }
+.tag.amber { background: rgba(255,149,0,.12); color: var(--warn); }
+.tag.green { background: rgba(52,199,89,.12); color: #1e9c48; }
+body[data-theme="dark"] .tag.green { color: #55dc84; }
+.task-time, .muted { color: var(--meta); font-size: 10px; }
+.suggest-row {
+  width: 100%; display: flex; align-items: flex-start; gap: 9px; padding: 8px 4px; margin: 0 -4px; border-radius: 4px; text-align: left;
+  border-top: 1px solid var(--border-soft);
+}
+.suggest-row:first-of-type { border-top: none; }
+.suggest-row:hover { background: var(--surface-hover); }
+.suggest-row .num { font-family: var(--font-mono); font-size: 9.5px; color: var(--meta); width: 17px; flex: 0 0 17px; padding-top: 2px; }
+.suggest-row div { min-width: 0; flex: 1; }
+.suggest-row strong { display: block; font-size: 11.5px; font-weight: 600; line-height: 1.4; }
+.suggest-row p { margin: 2px 0 0; font-size: 10.5px; color: var(--muted); line-height: 1.45; }
+.suggest-row .arrow { color: var(--meta); font-size: 12px; padding-top: 1px; }
+.artifact-row { display: flex; align-items: center; gap: 8px; padding: 7px 4px; margin: 0 -4px; border-radius: 4px; border-top: 1px solid var(--border-soft); }
+.artifact-row:first-of-type { border-top: none; }
+.artifact-row:hover { background: var(--surface-hover); }
+.artifact-ico { width: 22px; height: 22px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border-soft); display: grid; place-items: center; color: var(--accent); font-size: 10px; flex: 0 0 22px; }
+.artifact-main { flex: 1; min-width: 0; }
+.artifact-name { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artifact-sub { font-size: 9.5px; color: var(--meta); margin-top: 1px; }
+.health-strip { display: flex; align-items: center; gap: 10px; padding: 3px 0 8px; color: var(--muted); font-size: 10.5px; }
+.health-strip .status-dot { margin-top: 0; }
+.health-bar { flex: 1; height: 4px; background: var(--surface-active); border-radius: 2px; overflow: hidden; }
+.health-bar i { display: block; width: 100%; height: 100%; background: var(--success); border-radius: 2px; }
+.home-res-row { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-top: 1px solid var(--border-soft); font-size: 10.5px; }
+.home-res-row .res-name { font-size: 10.5px; }
+.home-res-row .spacer { flex: 1; }
+
+/* ============================================================
+   02 项目工作区
+   ============================================================ */
+.wb-head {
+  height: 38px; flex: 0 0 38px; padding: 0 10px 0 12px; border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--glass);
+}
+.wb-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.wb-title .status-dot { margin-top: 0; }
+.wb-title strong { font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-state { font-size: 10.5px; color: var(--muted); padding-left: 7px; border-left: 1px solid var(--border); white-space: nowrap; }
+.wb-actions { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.wb-actions .ghost-btn { height: 23px; padding: 0 7px; font-size: 10.5px; }
+.ai-reopen { display: none; color: var(--accent); border-color: rgba(0,122,255,.3); background: var(--accent-soft); }
+#screen-workbench.dock-collapsed .ai-reopen { display: inline-flex; }
+
+.wb-tabs {
+  position: relative;
+  height: 30px; flex: 0 0 30px; display: flex; align-items: stretch; border-bottom: 1px solid var(--border);
+  background: var(--bg-deep); overflow: hidden;
+}
+.wb-tab {
+  height: 30px; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  border-right: 1px solid var(--border-soft); color: var(--muted); font-size: 11px; max-width: 240px;
+}
+.wb-tab:hover { background: var(--surface-hover); color: var(--fg); }
+.wb-tab.active { background: var(--surface); color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 500; }
+.wb-tab em { font-style: normal; color: var(--meta); font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+.wb-tab .tab-x { color: var(--meta); font-size: 11px; margin-left: 1px; }
+.tab-add { width: 28px; display: grid; place-items: center; color: var(--meta); font-size: 14px; border-right: 1px solid var(--border-soft); }
+.tab-add:hover { background: var(--surface-hover); color: var(--fg); }
+.tab-hint {
+  margin-left: auto; display: flex; align-items: center; gap: 5px; padding: 0 10px; color: var(--meta); font-size: 10px; white-space: nowrap;
+}
+.wb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+#screen-workbench.dock-collapsed .wb-body { grid-template-columns: minmax(0, 1fr); }
+#screen-workbench.dock-collapsed .ai-dock { display: none; }
+.wb-content { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+
+.pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.pane.active { display: flex; }
+.pane-bar {
+  height: 28px; flex: 0 0 28px; padding: 0 10px; border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; gap: 11px; color: var(--meta); font-size: 10.5px; background: var(--surface-2);
+}
+.pane-conn { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-2); font-family: var(--font-mono); font-size: 10.5px; }
+.pane-conn .status-dot { margin-top: 0; }
+.pane-ai-chip {
+  margin-left: auto; height: 19px; padding: 0 6px; border-radius: 3px; background: var(--accent-soft); color: var(--accent);
+  font-size: 9.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+}
+.pane-footer {
+  height: 22px; flex: 0 0 22px; padding: 0 10px; border-top: 1px solid var(--border-soft); background: var(--surface-2);
+  display: flex; align-items: center; justify-content: space-between; color: var(--meta); font-size: 10px;
+}
+
+.terminal {
+  flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; background: var(--term-bg); color: var(--term-fg);
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.72;
+}
+.term-line { white-space: pre-wrap; word-break: break-word; min-height: 19px; }
+.term-muted { color: var(--term-muted); }
+.term-dim { color: var(--term-dim); }
+.term-prompt { color: var(--term-blue); }
+.term-path { color: var(--term-green); }
+.term-out { color: var(--term-fg); }
+.term-err { color: var(--term-red); }
+.term-warn { color: var(--term-yellow); }
+.term-cursor { display: inline-block; width: 7px; height: 14px; vertical-align: -2px; background: var(--term-blue); animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* 数据库窗格 */
+.sql-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--sql-bg); }
+.sql-editor { padding: 10px 14px 9px; border-bottom: 1px solid var(--border-soft); background: var(--sql-bg); }
+.sql-editor-head { display: flex; align-items: center; justify-content: space-between; color: var(--meta); font-size: 10px; margin-bottom: 6px; }
+.sql-editor pre { margin: 0; font-family: var(--font-mono); font-size: 11px; line-height: 1.65; overflow-x: auto; }
+.sql-kw { color: #8f3bb8; font-weight: 600; }
+.sql-str { color: #1b7f3b; }
+.sql-num { color: #b35b00; }
+body[data-theme="dark"] .sql-kw { color: #cf9bff; }
+body[data-theme="dark"] .sql-str { color: #7ed69a; }
+body[data-theme="dark"] .sql-num { color: #ffb86c; }
+.sql-results { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px; }
+.res-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 10.5px; }
+.res-table th { text-align: left; color: var(--meta); font-weight: 600; padding: 5px 8px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.res-table td { padding: 5px 8px; border-bottom: 1px solid var(--border-soft); color: var(--fg-2); }
+.res-table tr:hover td { background: var(--surface-hover); }
+
+/* 文件窗格 */
+.file-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr); background: var(--sql-bg); }
+.file-list { border-right: 1px solid var(--border-soft); padding: 8px 6px; overflow: auto; font-family: var(--font-mono); font-size: 10.5px; }
+.file-item { display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 3px; color: var(--muted); }
+.file-item:hover { background: var(--surface-hover); }
+.file-item.active { background: var(--accent-soft); color: var(--accent); }
+.file-item .indent { width: 10px; flex: 0 0 10px; }
+.file-preview { min-width: 0; overflow: auto; padding: 11px 14px; }
+.file-preview-head { display: flex; align-items: center; justify-content: space-between; color: var(--meta); font-size: 10px; margin-bottom: 8px; }
+.file-preview pre { margin: 0; font-family: var(--font-mono); font-size: 11px; line-height: 1.7; color: var(--fg-2); }
+.yaml-key { color: #8f3bb8; }
+.yaml-str { color: #1b7f3b; }
+.yaml-num { color: #b35b00; }
+body[data-theme="dark"] .yaml-key { color: #cf9bff; }
+body[data-theme="dark"] .yaml-str { color: #7ed69a; }
+body[data-theme="dark"] .yaml-num { color: #ffb86c; }
+
+/* 产物窗格 */
+.doc-preview { flex: 1; overflow: auto; padding: 22px 34px 30px; background: var(--sql-bg); }
+.doc-inner { max-width: 640px; margin: 0 auto; }
+.doc-inner h3 { margin: 0 0 4px; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.doc-meta { color: var(--meta); font-size: 10.5px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); }
+.doc-inner h4 { margin: 16px 0 6px; font-size: 12px; font-weight: 650; }
+.check-row { display: flex; align-items: flex-start; gap: 7px; padding: 4px 0; font-size: 11.5px; line-height: 1.55; color: var(--fg-2); }
+.check-row .box { width: 13px; height: 13px; margin-top: 2px; border-radius: 3px; border: 1px solid var(--border); flex: 0 0 13px; display: grid; place-items: center; font-size: 9px; color: #fff; }
+.check-row .box.done { background: var(--success); border-color: var(--success); }
+.check-row .box.ing { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+/* AI Dock */
+.ai-dock {
+  position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  border-left: 1px solid var(--border); background: var(--glass-strong); backdrop-filter: blur(18px);
+}
+.dock-head {
+  height: 36px; flex: 0 0 36px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.dock-head-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dock-head-left strong { font-size: 11.5px; font-weight: 650; }
+.dock-state { font-size: 10px; color: var(--accent); background: var(--accent-soft); padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+.dock-context {
+  min-height: 28px; padding: 5px 10px; border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 10px; color: var(--meta);
+}
+.ctx-chip { height: 19px; padding: 0 6px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--muted); font-size: 9.5px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.ctx-chip.accent { background: var(--accent-soft); border-color: rgba(0,122,255,.22); color: var(--accent); }
+.dock-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 11px 10px; display: flex; flex-direction: column; gap: 12px; }
+.msg { display: flex; flex-direction: column; gap: 4px; }
+.msg-role { font-size: 10px; color: var(--meta); display: flex; align-items: center; gap: 4px; }
+.msg p { margin: 0; font-size: 11.5px; line-height: 1.65; color: var(--fg-2); }
+.msg code { font-family: var(--font-mono); font-size: 10.5px; background: var(--code-bg); border: 1px solid var(--border-soft); border-radius: 3px; padding: 0 4px; color: var(--fg); }
+.msg.user p { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 6px 6px 2px 6px; padding: 7px 9px; margin-left: 22px; color: var(--fg); }
+.msg.ai .msg-role { color: var(--fg-2); font-weight: 600; }
+.msg.ai .msg-role .muted { font-weight: 400; }
+.tool-row {
+  display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 3px 7px; border-radius: 4px;
+  border: 1px solid var(--border-soft); background: var(--surface-2); font-size: 10.5px; color: var(--fg-2);
+}
+.tool-row .tool-ico { width: 14px; height: 14px; flex: 0 0 14px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; }
+.tool-row.done .tool-ico { background: rgba(52,199,89,.14); color: #1e9c48; }
+.tool-row.pending .tool-ico { color: var(--accent); background: var(--accent-soft); animation: spin 1.6s linear infinite; }
+.tool-row .tool-meta { margin-left: auto; color: var(--meta); font-size: 9.5px; white-space: nowrap; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.approval-card {
+  margin-top: 4px; border: 1px solid var(--approval-border); background: var(--approval-bg); border-radius: 6px; padding: 8px 9px 8px;
+}
+.approval-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; font-weight: 600; color: var(--fg-2); margin-bottom: 6px; }
+.risk-tag { height: 18px; padding: 0 5px; border-radius: 3px; font-size: 9.5px; font-weight: 500; background: rgba(52,199,89,.14); color: #1e9c48; display: inline-flex; align-items: center; white-space: nowrap; }
+body[data-theme="dark"] .risk-tag { color: #5de38b; }
+.approval-card code {
+  display: block; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.55; background: var(--code-bg);
+  border: 1px solid var(--border-soft); border-radius: 4px; padding: 6px 7px; color: var(--fg); white-space: pre-wrap; word-break: break-all;
+}
+.approval-actions { display: flex; align-items: center; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+.approval-result { display: none; align-items: center; gap: 5px; margin-top: 7px; font-size: 10.5px; color: #1e9c48; font-weight: 500; }
+body[data-theme="dark"] .approval-result { color: #5de38b; }
+.approval-result.show { display: flex; }
+.approval-result.cancel { color: var(--meta); }
+.approval-card.approved { border-color: rgba(52,199,89,.5); }
+.approval-card.cancelled { border-color: var(--border); background: var(--surface-2); }
+.dock-composer { padding: 8px 9px 8px; border-top: 1px solid var(--border-soft); background: var(--surface-2); }
+.dock-composer-chips { display: flex; gap: 4px; margin-bottom: 5px; }
+.dock-input-row { display: flex; align-items: flex-end; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 5px 5px 5px 8px; }
+.dock-input-row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.dock-input-row textarea { flex: 1; border: none; outline: none; background: transparent; resize: none; font-size: 11px; line-height: 1.5; min-height: 30px; max-height: 80px; padding: 1px 0; }
+.dock-input-row textarea::placeholder { color: var(--meta); }
+.send-sq { width: 24px; height: 24px; border-radius: 4px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: 0 0 24px; }
+.send-sq:hover { background: var(--accent-hover); }
+.dock-footnote { margin-top: 5px; font-size: 9.5px; color: var(--meta); text-align: center; line-height: 1.4; }
+
+/* ============================================================
+   03 资源挂载
+   ============================================================ */
+#screen-resources {
+  position: relative; background: rgba(22, 22, 26, 0.34); backdrop-filter: blur(2px);
+  align-items: center; justify-content: center; padding: 26px;
+}
+.res-modal {
+  position: relative; width: min(880px, 100%); max-height: 100%; display: flex; flex-direction: column;
+  background: var(--surface-solid); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+.res-modal-head { padding: 16px 18px 14px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.res-modal-head h2 { margin: 0 0 4px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.res-modal-head p { margin: 0; font-size: 10.5px; color: var(--muted); line-height: 1.55; max-width: 560px; }
+.res-toolbar { padding: 10px 18px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border-soft); }
+.res-search { position: relative; flex: 1; max-width: 280px; }
+.res-search input {
+  width: 100%; height: 28px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface-2);
+  padding: 0 8px 0 26px; font-size: 11px; outline: none;
+}
+.res-search input:focus { border-color: var(--accent); background: var(--surface); }
+.res-search::before { content: "⌕"; position: absolute; left: 8px; top: 5px; color: var(--meta); font-size: 13px; pointer-events: none; }
+.filter-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.filter-chip { height: 24px; padding: 0 8px; border-radius: 3px; font-size: 10.5px; color: var(--muted); border: 1px solid transparent; }
+.filter-chip:hover { background: var(--surface-hover); color: var(--fg); }
+.filter-chip.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(0,122,255,.18); font-weight: 600; }
+.res-list { overflow-y: auto; padding: 4px 18px 6px; max-height: 390px; }
+.res-row-head, .res-row {
+  display: grid; grid-template-columns: 24px 30px minmax(120px, 1.25fr) minmax(130px, 1.2fr) 74px minmax(86px, .8fr);
+  align-items: center; gap: 8px;
+}
+.res-row-head { height: 26px; font-size: 9.5px; color: var(--meta); letter-spacing: .04em; border-bottom: 1px solid var(--border-soft); text-transform: uppercase; }
+.res-row { min-height: 42px; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
+.res-row:last-child { border-bottom: none; }
+.res-row:hover { background: var(--surface-2); }
+.res-row.hidden { display: none; }
+.res-check { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+.res-name { font-family: var(--font-mono); font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.res-subline { font-size: 9.5px; color: var(--meta); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.res-target { font-family: var(--font-mono); font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.res-status { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.res-status .status-dot { margin-top: 0; }
+.res-refs { font-size: 10px; color: var(--meta); text-align: right; white-space: nowrap; }
+.res-refs em { font-style: normal; color: var(--accent); font-size: 10px; }
+.res-foot { padding: 11px 18px; border-top: 1px solid var(--border-soft); background: var(--surface-2); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.res-foot-count { font-size: 10.5px; color: var(--muted); }
+
+/* 状态栏 */
+.statusbar {
+  position: relative; height: 24px; flex: 0 0 24px; padding: 0 10px;
+  border-top: 1px solid var(--border-soft); background: var(--glass);
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  font-size: 10px; color: var(--muted); white-space: nowrap;
+}
+.statusbar > div { display: inline-flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; }
+.statusbar .status-dot { margin-top: 0; }
+.statusbar .sep { color: var(--meta); margin: 0 2px; }
+.statusbar .status-center { color: var(--meta); }
+
+/* 项目切换 popover */
+.project-pop {
+  position: absolute; z-index: 60; top: 82px; left: 56px; width: 306px;
+  background: var(--surface-solid); border: 1px solid var(--border); border-radius: 7px; box-shadow: var(--shadow-pop);
+  display: none; overflow: hidden;
+}
+.project-pop.open { display: block; }
+.pop-head { padding: 10px 10px 8px 12px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; }
+.pop-head strong { font-size: 11.5px; font-weight: 650; }
+.pop-new { height: 22px; padding: 0 6px; border-radius: 3px; font-size: 10.5px; color: var(--accent); display: inline-flex; align-items: center; gap: 3px; }
+.pop-new:hover { background: var(--accent-soft); }
+.pop-list { padding: 5px; }
+.project-opt { width: 100%; display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; border-radius: 4px; text-align: left; }
+.project-opt:hover { background: var(--surface-hover); }
+.project-opt.active { background: var(--accent-soft); }
+.project-opt .p-ico { width: 24px; height: 24px; border-radius: 5px; flex: 0 0 24px; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border-soft); }
+.project-opt.active .p-ico { background: var(--accent); color: #fff; border-color: transparent; }
+.project-opt .p-main { flex: 1; min-width: 0; }
+.project-opt .p-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 600; }
+.project-opt .p-goal { font-size: 10px; color: var(--meta); margin-top: 2px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-opt .p-state { font-size: 9.5px; font-weight: 400; color: var(--meta); white-space: nowrap; }
+.pop-foot { border-top: 1px solid var(--border-soft); padding: 7px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--meta); }
+.pop-foot button { color: var(--muted); font-size: 10px; }
+.pop-foot button:hover { color: var(--fg); }
+
+/* 标注点 */
+.anno {
+  display: none; position: absolute; z-index: 95; width: 16px; height: 16px; border-radius: 50%;
+  background: #ff9500; color: #fff; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+  align-items: center; justify-content: center; pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.82), 0 2px 6px rgba(0,0,0,.2);
+}
+.titlebar > .anno { top: 7px; left: 47%; }
+.global-rail > .anno { top: 2px; right: 1px; }
+.project-sidebar > .anno { top: 4px; right: 3px; }
+.main-area > .anno { top: 7px; right: 8px; }
+.ai-dock > .anno { top: 41px; right: 5px; }
+.statusbar > .anno { top: 4px; left: 47%; }
+.res-modal > .anno.res-a { top: 8px; right: 8px; }
+.res-row-head .anno-placeholder { display: inline-block; }
+
+/* 说明区 / Notes */
+.notes-panel { max-width: 1280px; margin: 14px auto 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.note-card {
+  display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--border-soft);
+  border-radius: 6px; background: var(--panel); backdrop-filter: blur(12px);
+}
+.note-num {
+  width: 18px; height: 18px; border-radius: 50%; background: #ff9500; color: #fff; font-family: var(--font-mono);
+  font-size: 10px; font-weight: 700; display: grid; place-items: center; flex: 0 0 18px; margin-top: 1px;
+}
+.note-body strong { display: block; font-size: 11px; font-weight: 650; }
+.note-body p { margin: 3px 0 0; font-size: 10.5px; color: var(--muted); line-height: 1.55; }
+.proto-footer { max-width: 1280px; margin: 14px auto 0; padding: 0 2px; display: flex; justify-content: space-between; gap: 16px; color: var(--meta); font-size: 10px; line-height: 1.5; }
+
+/* toast */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 14px); z-index: 200;
+  background: var(--toast-bg); color: var(--toast-fg); border-radius: 5px; padding: 9px 14px;
+  font-size: 11.5px; box-shadow: 0 10px 30px rgba(0,0,0,.28);
+  opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 1040px) {
+  .notes-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body data-theme="light" data-screen="home">
+
+<div class="page">
+  <!-- ===== 原型控制条 ===== -->
+  <header class="proto-bar">
+    <div class="brand">
+      <div class="brand-mark">O</div>
+      <div class="brand-text">
+        <strong>OmniPanel · 项目工作区线框</strong>
+        <span>方案 v1 · 2026-12-23 · 仅供讨论，不代表最终视觉</span>
+      </div>
+    </div>
+    <nav class="screen-tabs" aria-label="线框屏切换">
+      <button class="proto-tab active" data-screen="home"><b>01</b> 项目首页</button>
+      <button class="proto-tab" data-screen="workbench"><b>02</b> 项目工作区</button>
+      <button class="proto-tab" data-screen="resources"><b>03</b> 资源挂载</button>
+    </nav>
+    <div class="proto-tools">
+      <button class="tool-btn" id="btnAnno" title="显示或隐藏区域编号">标注</button>
+      <button class="tool-btn" id="btnTheme" title="切换浅色 / 深色">深色</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="wallpaper" aria-hidden="true"></div>
+
+    <!-- ===== 应用窗口 ===== -->
+    <div class="app-window" id="appWindow">
+
+      <!-- 标题栏 -->
+      <div class="titlebar">
+        <div class="tb-left">
+          <button class="project-switch" id="projectSwitchBtn" title="切换项目">
+            <span class="logo-mark">O</span>
+            <span class="tb-project-name" id="tbProjectName">云平台迁移</span>
+            <span class="tb-project-meta" id="tbProjectMeta">· 灰度中</span>
+            <svg class="chev" viewBox="0 0 10 10" fill="none"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <span class="env-chip" id="envChip">生产 + 预发</span>
+        </div>
+        <div class="tb-drag"></div>
+        <div class="tb-right">
+          <button class="ai-status running" id="tbAiStatus" title="查看运行中的 AI 任务">
+            <span class="pulse-dot"></span><span id="tbAiText">Agent 运行中 · 1</span>
+          </button>
+          <button class="cmd-trigger" id="cmdTrigger" title="全局命令（Ctrl+K）">
+            <span>搜索、跳转或直接问 AI</span><kbd>Ctrl K</kbd>
+          </button>
+          <div class="win-controls" aria-hidden="true">
+            <button title="最小化">—</button>
+            <button title="最大化">□</button>
+            <button class="close" title="关闭">×</button>
+          </div>
+        </div>
+        <span class="anno" data-for="home workbench resources">1</span>
+      </div>
+
+      <!-- 主体 -->
+      <div class="app-body">
+
+        <!-- 全局轨 -->
+        <nav class="global-rail" aria-label="全局导航">
+          <div class="rail-group">
+            <button class="rail-btn active" data-rail="projects" title="项目">
+              <svg viewBox="0 0 16 16" fill="none"><rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="2" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>
+            </button>
+            <button class="rail-btn" data-rail="inbox" title="收件箱：跨项目待办与审批">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5h11v7.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4.5Z" stroke="currentColor" stroke-width="1.2"/><path d="M2.5 4.5 8 8.7l5.5-4.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="rail-badge" id="inboxBadge">2</span>
+            </button>
+            <button class="rail-btn" data-rail="resources" title="全局资源视图（Tauri 版）">
+              <svg viewBox="0 0 16 16" fill="none"><ellipse cx="8" cy="3.8" rx="5" ry="2.1" stroke="currentColor" stroke-width="1.2"/><path d="M3 3.8v4.2c0 1.16 2.24 2.1 5 2.1s5-.94 5-2.1V3.8" stroke="currentColor" stroke-width="1.2"/><path d="M3 8v4.2c0 1.16 2.24 2.1 5 2.1s5-.94 5-2.1V8" stroke="currentColor" stroke-width="1.2"/></svg>
+              <span class="rail-ext">↗</span>
+            </button>
+          </div>
+          <div class="rail-group">
+            <button class="rail-btn" data-rail="settings" title="设置">
+              <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.7 3.7l1.05 1.05M11.25 11.25l1.05 1.05M12.3 3.7l-1.05 1.05M4.75 11.25 3.7 12.3" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+            </button>
+            <div class="rail-avatar" title="陈工">陈</div>
+          </div>
+          <span class="anno" data-for="home workbench resources">2</span>
+        </nav>
+
+        <!-- 项目侧栏 -->
+        <aside class="project-sidebar">
+          <div class="sb-head">
+            <div class="sb-project-row">
+              <div class="sb-project-icon" id="sbProjectIcon">云</div>
+              <div style="min-width:0;flex:1">
+                <div class="sb-project-name" id="sbProjectName">云平台迁移</div>
+                <div class="sb-project-goal" id="sbProjectGoal">12 月底前完成计费服务从旧集群到新集群的灰度切换</div>
+              </div>
+              <button class="icon-btn" title="项目菜单" id="sbMenuBtn">•••</button>
+            </div>
+          </div>
+          <div class="sb-scroll">
+            <section class="sb-section">
+              <div class="sb-section-head">
+                <span>AI 会话与任务</span>
+                <button class="mini-btn" id="sbNewChat" title="新建会话">＋</button>
+              </div>
+              <div class="sb-item active" data-open-wb>
+                <span class="status-dot running"></span>
+                <div class="sb-item-main">
+                  <div class="sb-item-title">排查 billing-api 重启</div>
+                  <div class="sb-item-sub">Agent 运行中 · 2 步待确认</div>
+                </div>
+              </div>
+              <div class="sb-item" data-open-wb>
+                <span class="status-dot warn"></span>
+                <div class="sb-item-main">
+                  <div class="sb-item-title">灰度回滚手册</div>
+                  <div class="sb-item-sub">待确认 1 个步骤</div>
+                </div>
+              </div>
+              <div class="sb-item">
+                <span class="status-dot idle"></span>
+                <div class="sb-item-main">
+                  <div class="sb-item-title">迁移前检查清单</div>
+                  <div class="sb-item-sub">昨天 · 已生成 1 个产物</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="sb-section">
+              <div class="sb-section-head">
+                <span>已挂载资源</span>
+                <button class="mini-btn" id="sbOpenResources" title="挂载全局资源">＋</button>
+              </div>
+              <div class="sb-resource">
+                <span class="type-chip ssh">SSH</span>
+                <div class="res-main"><div class="res-name">prod-web-01</div><div class="res-sub">10.24.8.11 · 在线</div></div>
+              </div>
+              <div class="sb-resource">
+                <span class="type-chip db">DB</span>
+                <div class="res-main"><div class="res-name">billing_prod</div><div class="res-sub">PostgreSQL · 只读</div></div>
+              </div>
+              <div class="sb-resource">
+                <span class="type-chip dir">DIR</span>
+                <div class="res-main"><div class="res-name">~/apps/billing</div><div class="res-sub">prod-web-01 · 远程目录</div></div>
+              </div>
+              <div class="sb-resource">
+                <span class="type-chip svc">SVC</span>
+                <div class="res-main"><div class="res-name">billing-api</div><div class="res-sub">Kubernetes · 1 条告警</div></div>
+              </div>
+              <button class="sb-add-resource" id="sbAddResource">＋ 从全局资源挂载…</button>
+            </section>
+
+            <section class="sb-section">
+              <div class="sb-section-head"><span>产物</span></div>
+              <div class="sb-file"><span class="file-ico">◈</span>迁移检查清单.md</div>
+              <div class="sb-file"><span class="file-ico">◈</span>灰度回滚手册.md</div>
+              <div class="sb-file"><span class="file-ico">◈</span>慢查询对比.sql</div>
+            </section>
+          </div>
+          <div class="sb-footer">
+            <button class="tauri-link" data-open-tauri>
+              全局资源视图 <b>(Tauri)</b> ↗
+            </button>
+          </div>
+          <span class="anno" data-for="home workbench resources">3</span>
+        </aside>
+
+        <!-- 主区 -->
+        <section class="main-area">
+
+          <!-- ============ 01 项目首页 ============ -->
+          <div class="screen active" id="screen-home">
+            <div class="home-scroll">
+              <div class="home-inner">
+                <div class="home-head">
+                  <div>
+                    <div class="eyebrow" id="homeEyebrow">PROJECT · 云平台迁移</div>
+                    <h1>下午好，陈工。</h1>
+                    <p class="home-goal" id="homeGoal">目标：12 月底前完成计费服务从旧集群到新集群的灰度切换。</p>
+                  </div>
+                  <div class="home-meta">
+                    <span class="meta-pill"><span class="status-dot online"></span> 3/4 资源在线</span>
+                    <span class="meta-pill">1 个任务运行中</span>
+                    <span class="meta-pill">上次活动 12 分钟前</span>
+                  </div>
+                </div>
+
+                <!-- AI 主输入框 -->
+                <div class="ai-hero">
+                  <div class="ai-hero-top">
+                    <span class="ai-orb">✦</span>
+                    <span>项目 AI 助手</span>
+                    <span class="context-chip">已带入项目上下文 · 4 个资源 · 3 个产物</span>
+                  </div>
+                  <textarea id="homeComposer" placeholder="描述目标，或 @ 引用资源、粘贴报错……"></textarea>
+                  <div class="ai-hero-foot">
+                    <div class="quick-chips">
+                      <button class="quick-chip" data-suggest="梳理迁移前的检查清单">梳理检查清单</button>
+                      <button class="quick-chip" data-suggest="检查生产库慢查询并对比预发">检查慢查询</button>
+                      <button class="quick-chip" data-suggest="检查 billing-api 最近的告警">检查告警</button>
+                      <button class="quick-chip" data-suggest="整理灰度回滚步骤">整理回滚步骤</button>
+                    </div>
+                    <button class="primary-btn" id="homeSend">开始工作 <span style="opacity:.72;font-weight:400">↵</span></button>
+                  </div>
+                </div>
+
+                <!-- 内容网格 -->
+                <div class="home-grid">
+                  <section class="panel">
+                    <div class="panel-head">
+                      <h2>进行中</h2>
+                      <button class="link-btn">查看全部</button>
+                    </div>
+                    <div class="task-card" data-open-wb>
+                      <div class="task-main">
+                        <span class="status-dot running"></span>
+                        <div>
+                          <strong>排查 billing-api 重启</strong>
+                          <p>已读取 prod-web-01 终端与部署配置，下一步等待确认一条只读日志命令。</p>
+                        </div>
+                      </div>
+                      <div class="task-side">
+                        <span class="tag blue">2 个资源</span>
+                        <span class="task-time">12 分钟前</span>
+                      </div>
+                    </div>
+                    <div class="task-card" data-open-wb>
+                      <div class="task-main">
+                        <span class="status-dot warn"></span>
+                        <div>
+                          <strong>灰度回滚手册</strong>
+                          <p>草稿已生成，等待确认是否写入项目产物目录。</p>
+                        </div>
+                      </div>
+                      <div class="task-side">
+                        <span class="tag amber">待确认</span>
+                        <span class="task-time">1 小时前</span>
+                      </div>
+                    </div>
+                    <div class="task-card">
+                      <div class="task-main">
+                        <span class="status-dot online"></span>
+                        <div>
+                          <strong>迁移前检查清单</strong>
+                          <p>已完成 8/10 项检查，产出 1 个 Markdown 文档。</p>
+                        </div>
+                      </div>
+                      <div class="task-side">
+                        <span class="tag green">已完成</span>
+                        <span class="task-time">昨天</span>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="panel">
+                    <div class="panel-head">
+                      <h2>AI 建议的下一步</h2>
+                      <button class="link-btn">刷新</button>
+                    </div>
+                    <button class="suggest-row" data-suggest="检查生产库慢查询并对比预发">
+                      <span class="num">01</span>
+                      <div>
+                        <strong>检查生产库慢查询</strong>
+                        <p>对比灰度前后 billing_prod 的延迟变化</p>
+                      </div>
+                      <span class="arrow">→</span>
+                    </button>
+                    <button class="suggest-row" data-suggest="核对预发与生产的配置差异">
+                      <span class="num">02</span>
+                      <div>
+                        <strong>核对预发与生产配置差异</strong>
+                        <p>聚焦 deploy/values-prod.yaml 的内存与副本数</p>
+                      </div>
+                      <span class="arrow">→</span>
+                    </button>
+                    <button class="suggest-row" data-suggest="补充回滚手册中的数据库回退步骤">
+                      <span class="num">03</span>
+                      <div>
+                        <strong>补充回滚手册</strong>
+                        <p>为数据库回退步骤补上负责人和验证命令</p>
+                      </div>
+                      <span class="arrow">→</span>
+                    </button>
+                  </section>
+
+                  <section class="panel">
+                    <div class="panel-head">
+                      <h2>最近产物</h2>
+                      <button class="link-btn">全部产物</button>
+                    </div>
+                    <div class="artifact-row">
+                      <div class="artifact-ico">◈</div>
+                      <div class="artifact-main">
+                        <div class="artifact-name">迁移检查清单.md</div>
+                        <div class="artifact-sub">来自「迁移前检查清单」 · 昨天 17:42</div>
+                      </div>
+                      <span class="tag green">已确认</span>
+                    </div>
+                    <div class="artifact-row">
+                      <div class="artifact-ico">◈</div>
+                      <div class="artifact-main">
+                        <div class="artifact-name">灰度回滚手册.md</div>
+                        <div class="artifact-sub">来自「灰度回滚手册」 · 1 小时前</div>
+                      </div>
+                      <span class="tag amber">草稿</span>
+                    </div>
+                    <div class="artifact-row">
+                      <div class="artifact-ico">◈</div>
+                      <div class="artifact-main">
+                        <div class="artifact-name">慢查询对比.sql</div>
+                        <div class="artifact-sub">来自「迁移前检查清单」 · 昨天 16:10</div>
+                      </div>
+                      <span class="tag green">已确认</span>
+                    </div>
+                  </section>
+
+                  <section class="panel">
+                    <div class="panel-head">
+                      <h2>项目资源</h2>
+                      <button class="link-btn" id="homeManageResources">管理挂载</button>
+                    </div>
+                    <div class="health-strip">
+                      <span class="status-dot online"></span>
+                      <span>3 个在线 · 1 条告警</span>
+                      <div class="health-bar"><i style="width:75%"></i></div>
+                    </div>
+                    <div class="home-res-row">
+                      <span class="status-dot online"></span>
+                      <span class="res-name">prod-web-01</span>
+                      <span class="spacer"></span>
+                      <span class="muted">SSH · 在线</span>
+                    </div>
+                    <div class="home-res-row">
+                      <span class="status-dot online"></span>
+                      <span class="res-name">billing_prod</span>
+                      <span class="spacer"></span>
+                      <span class="muted">DB · 只读</span>
+                    </div>
+                    <div class="home-res-row">
+                      <span class="status-dot danger"></span>
+                      <span class="res-name">billing-api</span>
+                      <span class="spacer"></span>
+                      <span class="muted">SVC · 1 条告警</span>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ 02 项目工作区 ============ -->
+          <div class="screen" id="screen-workbench">
+            <div class="wb-head">
+              <div class="wb-title">
+                <span class="status-dot running"></span>
+                <strong>排查 billing-api 重启</strong>
+                <span class="task-state" id="wbTaskState">Agent 运行中 · 2 步待确认</span>
+              </div>
+              <div class="wb-actions">
+                <button class="ghost-btn ai-reopen" id="dockReopen">✦ AI 协作</button>
+                <button class="ghost-btn" id="wbSplitBtn">分屏</button>
+                <button class="ghost-btn">布局</button>
+              </div>
+            </div>
+
+            <div class="wb-tabs" id="wbTabs">
+              <button class="wb-tab active" data-pane="terminal">▣ 终端 <em>prod-web-01</em> <span class="tab-x">×</span></button>
+              <button class="wb-tab" data-pane="database">▤ 数据库 <em>billing_prod</em> <span class="tab-x">×</span></button>
+              <button class="wb-tab" data-pane="files">▱ 文件 <em>~/apps/billing</em> <span class="tab-x">×</span></button>
+              <button class="wb-tab" data-pane="artifact">◈ <em>迁移检查清单.md</em> <span class="tab-x">×</span></button>
+              <button class="tab-add" id="tabAdd" title="打开已挂载资源">＋</button>
+              <div class="tab-hint" id="tabHint">✦ AI 已读取当前窗格上下文</div>
+              <span class="anno" data-for="workbench" style="top: 7px; right: 8px;">4</span>
+            </div>
+
+            <div class="wb-body">
+              <div class="wb-content">
+
+                <!-- 终端窗格 -->
+                <div class="pane active" id="pane-terminal">
+                  <div class="pane-bar">
+                    <span class="pane-conn"><span class="status-dot online"></span> prod-web-01 · SSH</span>
+                    <span>直通</span>
+                    <span>UTF-8</span>
+                    <span class="pane-ai-chip">✦ AI 已附加当前窗格</span>
+                  </div>
+                  <div class="terminal" aria-label="终端内容">
+                    <div class="term-line term-muted">Last login: Wed Dec 23 14:02:11 2026 from 10.24.0.8</div>
+                    <div class="term-line"><span class="term-prompt">chen@prod-web-01</span><span class="term-muted">:</span><span class="term-path">/srv/billing</span><span class="term-prompt">$</span> kubectl -n billing get pods</div>
+                    <div class="term-line term-out">&nbsp;</div>
+                    <div class="term-line term-out">NAME                          READY   STATUS             RESTARTS   AGE</div>
+                    <div class="term-line term-out">billing-api-7c9d8f6b5-x2k4m   0/1     CrashLoopBackOff   7          42m</div>
+                    <div class="term-line term-out">billing-api-7c9d8f6b5-p9v7q   1/1     Running            0          42m</div>
+                    <div class="term-line term-out">billing-worker-6f77b8d9d-2nq8  1/1     Running            0          3d</div>
+                    <div class="term-line term-out">&nbsp;</div>
+                    <div class="term-line"><span class="term-prompt">chen@prod-web-01</span><span class="term-muted">:</span><span class="term-path">/srv/billing</span><span class="term-prompt">$</span> <span class="term-cursor"></span></div>
+                  </div>
+                  <div class="pane-footer">
+                    <span>prod-web-01 · 直通（interactive）</span>
+                    <span>PID 受管 · UTF-8 · 120×36</span>
+                  </div>
+                </div>
+
+                <!-- 数据库窗格 -->
+                <div class="pane" id="pane-database">
+                  <div class="pane-bar">
+                    <span class="pane-conn"><span class="status-dot online"></span> billing_prod · PostgreSQL</span>
+                    <span>只读</span>
+                    <span>自动提交：关</span>
+                    <span class="pane-ai-chip">✦ AI 已附加当前窗格</span>
+                  </div>
+                  <div class="sql-wrap">
+                    <div class="sql-editor">
+                      <div class="sql-editor-head"><span>查询 1 · 只读 · Ctrl+Enter 执行</span><span>billing_events</span></div>
+<pre><span class="sql-kw">SELECT</span> date_trunc(<span class="sql-str">'hour'</span>, created_at) <span class="sql-kw">AS</span> hour,
+       count(*) <span class="sql-kw">FILTER</span> (<span class="sql-kw">WHERE</span> status &gt;= <span class="sql-num">500</span>) <span class="sql-kw">AS</span> errors
+<span class="sql-kw">FROM</span> billing_events
+<span class="sql-kw">WHERE</span> created_at &gt; now() - interval <span class="sql-str">'24 hours'</span>
+<span class="sql-kw">GROUP BY</span> 1 <span class="sql-kw">ORDER BY</span> 1 <span class="sql-kw">DESC</span> <span class="sql-kw">LIMIT</span> 5;</pre>
+                    </div>
+                    <div class="sql-results">
+                      <table class="res-table">
+                        <thead><tr><th>hour</th><th>errors</th><th>share</th></tr></thead>
+                        <tbody>
+                          <tr><td>2026-12-23 14:00</td><td>412</td><td>18.4%</td></tr>
+                          <tr><td>2026-12-23 13:00</td><td>268</td><td>11.2%</td></tr>
+                          <tr><td>2026-12-23 12:00</td><td>41</td><td>1.6%</td></tr>
+                          <tr><td>2026-12-23 11:00</td><td>13</td><td>0.5%</td></tr>
+                          <tr><td>2026-12-23 10:00</td><td>8</td><td>0.3%</td></tr>
+                        </tbody>
+                      </table>
+                      <div style="margin-top:10px;color:var(--meta);font-size:10px">5 行 · 12 ms · 只读连接</div>
+                    </div>
+                  </div>
+                  <div class="pane-footer"><span>billing_prod · 只读</span><span>结果 5 行 · 12 ms</span></div>
+                </div>
+
+                <!-- 文件窗格 -->
+                <div class="pane" id="pane-files">
+                  <div class="pane-bar">
+                    <span class="pane-conn"><span class="status-dot online"></span> ~/apps/billing · prod-web-01</span>
+                    <span>浏览</span>
+                    <span class="pane-ai-chip">✦ AI 已附加当前窗格</span>
+                  </div>
+                  <div class="file-wrap">
+                    <div class="file-list">
+                      <div class="file-item"><span class="indent"></span>▾ deploy/</div>
+                      <div class="file-item active"><span class="indent"></span>  values-prod.yaml</div>
+                      <div class="file-item"><span class="indent"></span>  values-staging.yaml</div>
+                      <div class="file-item"><span class="indent"></span>▸ src/</div>
+                      <div class="file-item"><span class="indent"></span>  Dockerfile</div>
+                      <div class="file-item"><span class="indent"></span>  README.md</div>
+                    </div>
+                    <div class="file-preview">
+                      <div class="file-preview-head"><span>~/apps/billing/deploy/values-prod.yaml</span><span>只读预览 · 2.1 KB</span></div>
+<pre><span class="yaml-key">replicaCount</span>: <span class="yaml-num">3</span>
+<span class="yaml-key">image</span>:
+  <span class="yaml-key">repository</span>: <span class="yaml-str">registry.internal/billing-api</span>
+  <span class="yaml-key">tag</span>: <span class="yaml-str">v2.4.1-rc3</span>
+<span class="yaml-key">resources</span>:
+  <span class="yaml-key">limits</span>:
+    <span class="yaml-key">memory</span>: <span class="yaml-str">512Mi</span>   <span class="term-err"># 上次调整：12-22 18:40</span>
+    <span class="yaml-key">cpu</span>: <span class="yaml-str">500m</span>
+<span class="yaml-key">autoscaling</span>:
+  <span class="yaml-key">minReplicas</span>: <span class="yaml-num">3</span>
+  <span class="yaml-key">maxReplicas</span>: <span class="yaml-num">10</span></pre>
+                    </div>
+                  </div>
+                  <div class="pane-footer"><span>prod-web-01 · 远程目录</span><span>只读预览 · 未修改</span></div>
+                </div>
+
+                <!-- 产物窗格 -->
+                <div class="pane" id="pane-artifact">
+                  <div class="pane-bar">
+                    <span class="pane-conn"><span class="status-dot online"></span> 迁移检查清单.md</span>
+                    <span>产物</span>
+                    <span class="pane-ai-chip">✦ AI 已附加当前窗格</span>
+                  </div>
+                  <div class="doc-preview">
+                    <div class="doc-inner">
+                      <h3>计费服务迁移检查清单</h3>
+                      <div class="doc-meta">项目：云平台迁移 · 来源：迁移前检查清单 · 更新于昨天 17:42</div>
+                      <h4>迁移前</h4>
+                      <div class="check-row"><span class="box done">✓</span><span>确认生产库连接与只读账号可用</span></div>
+                      <div class="check-row"><span class="box done">✓</span><span>核对 prod-web-01 部署目录与镜像 tag</span></div>
+                      <div class="check-row"><span class="box ing">·</span><span>确认 billing-api 内存上限与 HPA 阈值</span></div>
+                      <h4>灰度切换</h4>
+                      <div class="check-row"><span class="box"></span><span>切换 10% 流量并观察 30 分钟错误率</span></div>
+                      <div class="check-row"><span class="box"></span><span>验证账单写入与对账任务无延迟</span></div>
+                      <h4>回滚条件</h4>
+                      <div class="check-row"><span class="box"></span><span>5xx 比例连续 5 分钟高于 1% 即回滚</span></div>
+                    </div>
+                  </div>
+                  <div class="pane-footer"><span>项目产物 · 可编辑</span><span>Markdown</span></div>
+                </div>
+              </div>
+
+              <!-- AI 协作 Dock -->
+              <aside class="ai-dock" id="aiDock">
+                <div class="dock-head">
+                  <div class="dock-head-left">
+                    <span class="ai-orb sm">✦</span>
+                    <strong>AI 协作</strong>
+                    <span class="dock-state" id="dockState">运行中</span>
+                  </div>
+                  <button class="icon-btn" id="dockCollapse" title="收起 AI Dock">›</button>
+                </div>
+                <div class="dock-context">
+                  <span>上下文</span>
+                  <span class="ctx-chip accent" id="dockPaneLabel">当前窗格 · 终端</span>
+                  <span class="ctx-chip" id="dockResourceLabel">prod-web-01</span>
+                </div>
+                <div class="dock-body" id="dockBody">
+                  <div class="msg user">
+                    <div class="msg-role">你 · 14:28</div>
+                    <p id="dockUserText">帮我看一下 billing-api 为什么一直重启，先别改配置。</p>
+                  </div>
+                  <div class="msg ai">
+                    <div class="msg-role"><span class="ai-orb xs">✦</span> OmniPanel AI <span class="muted">14:28</span></div>
+                    <p>我先读取了当前终端输出和 <code>deploy/values-prod.yaml</code>。Pod 处于 <strong>CrashLoopBackOff</strong>，重启 7 次，下一步需要确认上次退出原因。</p>
+                    <div class="tool-row done"><span class="tool-ico">✓</span><span>读取当前终端最近 120 行</span><span class="tool-meta">已自动带入</span></div>
+                    <div class="tool-row done"><span class="tool-ico">✓</span><span>读取资源 prod-web-01 · 只读</span><span class="tool-meta">1.2s</span></div>
+                    <div class="tool-row pending"><span class="tool-ico">◌</span><span>创建任务：排查 billing-api 重启</span><span class="tool-meta">进行中</span></div>
+                    <p>建议先执行只读日志命令，确认是否与内存限制有关：</p>
+                    <div class="approval-card" id="approvalCard">
+                      <div class="approval-head">
+                        <span>准备执行以下命令</span>
+                        <span class="risk-tag">只读 · 低风险</span>
+                      </div>
+                      <code>kubectl -n billing logs billing-api-7c9d8f6b5-x2k4m --previous --tail=80</code>
+                      <div class="approval-actions" id="approvalActions">
+                        <button class="primary-btn sm" id="btnApprove">同意并执行</button>
+                        <button class="ghost-btn sm" id="btnEditCmd">编辑命令</button>
+                        <button class="ghost-btn sm" id="btnReject">取消</button>
+                      </div>
+                      <div class="approval-result" id="approvalResult"></div>
+                    </div>
+                    <div id="dockFollowup" style="display:none;flex-direction:column;gap:8px;">
+                      <div class="tool-row done"><span class="tool-ico">✓</span><span>退出原因：OOMKilled · 内存上限 512Mi</span><span class="tool-meta">已回写</span></div>
+                      <p>日志最后一条是 <code>Out of memory: Killed process</code>。需要我对比预发环境的内存配置，给出一个不改配置的验证方案吗？</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="dock-composer">
+                  <div class="dock-composer-chips">
+                    <span class="ctx-chip accent">当前窗格</span>
+                    <span class="ctx-chip">@ 引用资源</span>
+                    <span class="ctx-chip">/ 技能</span>
+                  </div>
+                  <div class="dock-input-row">
+                    <textarea id="dockComposerInput" placeholder="继续追问，或让 AI 执行下一步…"></textarea>
+                    <button class="send-sq" id="dockSend" title="发送">↑</button>
+                  </div>
+                  <div class="dock-footnote">AI 仅提议，执行前需你确认 · 敏感信息不会发送给模型</div>
+                </div>
+                <span class="anno" data-for="workbench">5</span>
+              </aside>
+            </div>
+          </div>
+
+          <!-- ============ 03 资源挂载 ============ -->
+          <div class="screen" id="screen-resources">
+            <div class="res-modal">
+              <div class="res-modal-head">
+                <div>
+                  <h2>挂载全局资源</h2>
+                  <p>资源来自全局资源视图（Tauri 版），项目只保存引用；在这里不会修改或删除原始连接。需要新建或编辑连接时，请打开全局资源视图。</p>
+                </div>
+                <button class="primary-btn" id="openTauriTop" style="background:var(--surface);color:var(--fg);border:1px solid var(--border);box-shadow:none;">打开全局资源视图 ↗</button>
+              </div>
+              <div class="res-toolbar">
+                <label class="res-search">
+                  <input id="resSearch" type="text" placeholder="搜索名称、主机或目录…" />
+                </label>
+                <div class="filter-chips" id="resFilters">
+                  <button class="filter-chip active" data-kind="all">全部</button>
+                  <button class="filter-chip" data-kind="ssh">SSH</button>
+                  <button class="filter-chip" data-kind="db">数据库</button>
+                  <button class="filter-chip" data-kind="dir">目录</button>
+                  <button class="filter-chip" data-kind="svc">服务</button>
+                </div>
+              </div>
+              <div class="res-list" id="resList">
+                <div class="res-row-head">
+                  <span></span><span>类型</span><span>名称</span><span>目标</span><span>状态</span><span style="text-align:right">项目引用</span>
+                </div>
+
+                <label class="res-row" data-kind="ssh" data-text="prod-web-01 10.24.8.11 ssh 生产 web">
+                  <input class="res-check" type="checkbox" checked />
+                  <span class="type-chip ssh">SSH</span>
+                  <div><div class="res-name">prod-web-01</div><div class="res-subline">生产 · 华东一区</div></div>
+                  <span class="res-target">10.24.8.11:22</span>
+                  <span class="res-status"><span class="status-dot online"></span>在线</span>
+                  <span class="res-refs">被 2 个项目引用</span>
+                </label>
+
+                <label class="res-row" data-kind="ssh" data-text="staging-web-01 10.24.9.21 ssh 预发">
+                  <input class="res-check" type="checkbox" />
+                  <span class="type-chip ssh">SSH</span>
+                  <div><div class="res-name">staging-web-01</div><div class="res-subline">预发 · 华东一区</div></div>
+                  <span class="res-target">10.24.9.21:22</span>
+                  <span class="res-status"><span class="status-dot online"></span>在线</span>
+                  <span class="res-refs">被 1 个项目引用</span>
+                </label>
+
+                <label class="res-row" data-kind="db" data-text="billing_prod postgresql pg-prod.internal 5432 数据库">
+                  <input class="res-check" type="checkbox" checked />
+                  <span class="type-chip db">DB</span>
+                  <div><div class="res-name">billing_prod</div><div class="res-subline">PostgreSQL · 只读账号</div></div>
+                  <span class="res-target">pg-prod.internal:5432/billing</span>
+                  <span class="res-status"><span class="status-dot online"></span>在线</span>
+                  <span class="res-refs">被 1 个项目引用</span>
+                </label>
+
+                <label class="res-row" data-kind="db" data-text="billing_staging postgresql 预发 数据库">
+                  <input class="res-check" type="checkbox" />
+                  <span class="type-chip db">DB</span>
+                  <div><div class="res-name">billing_staging</div><div class="res-subline">PostgreSQL · 预发</div></div>
+                  <span class="res-target">pg-staging.internal:5432/billing</span>
+                  <span class="res-status"><span class="status-dot online"></span>在线</span>
+                  <span class="res-refs">未被引用</span>
+                </label>
+
+                <label class="res-row" data-kind="db" data-text="redis-session redis 缓存 数据库">
+                  <input class="res-check" type="checkbox" />
+                  <span class="type-chip db">DB</span>
+                  <div><div class="res-name">redis-session</div><div class="res-subline">Redis · 会话缓存</div></div>
+                  <span class="res-target">redis-prod.internal:6379/2</span>
+                  <span class="res-status"><span class="status-dot online"></span>在线</span>
+                  <span class="res-refs">被 3 个项目引用</span>
+                </label>
+
+                <label class="res-row" data-kind="dir" data-text="apps billing 目录 remote 远程目录">
+                  <input class="res-check" type="checkbox" checked />
+                  <span class="type-chip dir">DIR</span>
+                  <div><div class="res-name">~/apps/billing</div><div class="res-subline">远程目录 · prod-web-01</div></div>
+                  <span class="res-target">/srv/apps/billing</span>
+                  <span class="res-status"><span class="status-dot online"></span>在线</span>
+                  <span class="res-refs">被 1 个项目引用</span>
+                </label>
+
+                <label class="res-row" data-kind="dir" data-text="apps billing-config 目录 remote 远程目录">
+                  <input class="res-check" type="checkbox" />
+                  <span class="type-chip dir">DIR</span>
+                  <div><div class="res-name">~/apps/billing-config</div><div class="res-subline">远程目录 · prod-web-01</div></div>
+                  <span class="res-target">/srv/apps/billing-config</span>
+                  <span class="res-status"><span class="status-dot online"></span>在线</span>
+                  <span class="res-refs">未被引用</span>
+                </label>
+
+                <label class="res-row" data-kind="svc" data-text="billing-api kubernetes 服务 service 告警">
+                  <input class="res-check" type="checkbox" checked />
+                  <span class="type-chip svc">SVC</span>
+                  <div><div class="res-name">billing-api</div><div class="res-subline">Kubernetes · 生产集群</div></div>
+                  <span class="res-target">prod-east / billing / deployment</span>
+                  <span class="res-status"><span class="status-dot warn"></span>告警 1</span>
+                  <span class="res-refs"><em>刚刚在 Tauri 更新</em></span>
+                </label>
+              </div>
+              <div class="res-foot">
+                <span class="res-foot-count" id="resCount">已选择 4 项 · 3 项已挂载</span>
+                <div style="display:flex;gap:6px">
+                  <button class="ghost-btn" id="resCancel">取消</button>
+                  <button class="primary-btn" id="resConfirm">挂载到项目</button>
+                </div>
+              </div>
+              <span class="anno" data-for="resources" style="top: 10px; right: 10px;">4</span>
+              <span class="anno" data-for="resources" style="top: 10px; right: 168px;">5</span>
+            </div>
+          </div>
+
+          <span class="anno" data-for="home" style="top: 7px; right: 8px;">4</span>
+        </section>
+      </div>
+
+      <!-- 状态栏 -->
+      <div class="statusbar">
+        <div><span class="status-dot online"></span> 4 个已挂载资源 · 3 个在线 <span class="sep">·</span> 1 个任务运行中</div>
+        <div class="status-center">项目 = 工作区 · 关闭后自动恢复现场</div>
+        <div>AI 读取当前窗格：开 <span class="sep">·</span> 已保存 14:32</div>
+        <span class="anno" data-for="home workbench resources">6</span>
+      </div>
+    </div>
+
+    <!-- 项目切换 popover -->
+    <div class="project-pop" id="projectPop" role="menu">
+      <div class="pop-head">
+        <strong>切换项目</strong>
+        <button class="pop-new" id="newProjectBtn">＋ 新建项目</button>
+      </div>
+      <div class="pop-list">
+        <button class="project-opt active" data-project="p1">
+          <span class="p-ico">云</span>
+          <span class="p-main">
+            <span class="p-name"><span>云平台迁移</span><span class="p-state">灰度中</span></span>
+            <span class="p-goal">12 月底前完成计费服务灰度切换</span>
+          </span>
+        </button>
+        <button class="project-opt" data-project="p2">
+          <span class="p-ico">店</span>
+          <span class="p-main">
+            <span class="p-name"><span>门店数据同步</span><span class="p-state">运行中</span></span>
+            <span class="p-goal">42 家门店库存与流水同步，异常自动补数</span>
+          </span>
+        </button>
+        <button class="project-opt" data-project="p3">
+          <span class="p-ico">账</span>
+          <span class="p-main">
+            <span class="p-name"><span>账单对账 v2</span><span class="p-state">设计阶段</span></span>
+            <span class="p-goal">重写月结与对账流程，先跑通 3 家试点</span>
+          </span>
+        </button>
+      </div>
+      <div class="pop-foot">
+        <span>切换后恢复各自的项目现场</span>
+        <button id="popManageBtn">管理全部项目</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 标注说明 -->
+  <section class="notes-panel" id="notesPanel" aria-label="本屏设计说明"></section>
+
+  <footer class="proto-footer">
+    <span>线框说明：布局尺寸沿用 40 轨 / 240 项目栏 / 320 AI Dock / 32 标题栏 / 24 状态栏 · 3px 圆角 · 12px 正文 · 浅/深令牌取自 omnipanel-ui</span>
+    <span>配套方案：native/docs/PROJECT-WORKSPACE-V1.md</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ============================================================
+   状态
+   ============================================================ */
+const state = {
+  screen: 'home',
+  theme: 'light',
+  anno: false,
+  project: 'p1',
+  pane: 'terminal',
+  dockCollapsed: false,
+  approval: 'pending' // pending | approved | rejected
+};
+
+const projects = {
+  p1: { name: '云平台迁移', short: '云', goal: '12 月底前完成计费服务从旧集群到新集群的灰度切换。', sidebarGoal: '12 月底前完成计费服务从旧集群到新集群的灰度切换', meta: '· 灰度中', env: '生产 + 预发' },
+  p2: { name: '门店数据同步', short: '店', goal: '把 42 家门店的库存与流水稳定同步到总部，异常任务自动补数。', sidebarGoal: '42 家门店库存与流水稳定同步，异常自动补数', meta: '· 运行中', env: '生产' },
+  p3: { name: '账单对账 v2', short: '账', goal: '重写月结与对账流程，先跑通 3 家试点客户的完整闭环。', sidebarGoal: '重写月结与对账流程，先跑通 3 家试点', meta: '· 设计阶段', env: '预发' }
+};
+
+const paneMeta = {
+  terminal: { label: '当前窗格 · 终端', resource: 'prod-web-01', hint: '✦ AI 已读取当前窗格上下文' },
+  database: { label: '当前窗格 · 数据库', resource: 'billing_prod', hint: '✦ AI 已附加：billing_prod · 只读' },
+  files: { label: '当前窗格 · 文件', resource: '~/apps/billing', hint: '✦ AI 已附加：deploy/values-prod.yaml' },
+  artifact: { label: '当前窗格 · 产物', resource: '迁移检查清单.md', hint: '✦ AI 已附加：产物内容' }
+};
+
+const notes = {
+  home: [
+    { n: 1, title: '标题栏', desc: '项目切换器 + 环境标签 + Agent 状态 + 全局命令入口；整段空白区可拖动窗口，沿用现有窗口控制按钮。' },
+    { n: 2, title: '全局轨（40px）', desc: '只保留跨项目入口：项目 / 收件箱 / 全局资源视图（Tauri，带外链标记）/ 设置，模块不再占顶层图标位。' },
+    { n: 3, title: '项目侧栏（240px）', desc: 'AI 会话与任务置顶，其次已挂载资源、产物；资源只展示本项目引用的，底部固定唤起 Tauri 全局资源视图。' },
+    { n: 4, title: '项目首页（AI-first 落地页）', desc: '主输入框是视觉重心；下方是进行中任务、AI 建议的下一步、最近产物和资源健康状态。项目 = 工作区，没有二级工作区。' }
+  ],
+  workbench: [
+    { n: 1, title: '标题栏', desc: '当前项目与 Agent 状态随时可见；窗口拖动、最小化/最大化/关闭行为保持不变。' },
+    { n: 2, title: '全局轨', desc: '跨项目导航固定在最左；切换项目会恢复对应项目的标签与 AI Dock 现场。' },
+    { n: 3, title: '项目侧栏', desc: '任务与资源都属于当前项目；点击进行中的任务回到这个工作区现场。' },
+    { n: 4, title: '工作标签与窗格', desc: '标签就是工作对象（终端 / 数据库 / 文件 / 产物）。终端原样嵌入；切换标签时右侧 AI 上下文标签同步更新。' },
+    { n: 5, title: 'AI 协作 Dock（320px）', desc: '常驻右侧、可收起。上下文标签 + 时间线 + 工具步骤 + 审批卡片；AI 只提议，执行前必须由用户同意。' },
+    { n: 6, title: '状态栏', desc: '资源在线数、运行中任务、AI 读取当前窗格开关与保存状态；紧凑布局与浅/深亚克力保持一致。' }
+  ],
+  resources: [
+    { n: 1, title: '标题栏', desc: '资源挂载层是项目内的模态层，项目上下文与环境始终保留在上方。' },
+    { n: 2, title: '全局轨', desc: '全局资源视图入口固定在左侧；它唤起的是现役 Tauri 版，而不是在 Native 重做资源管理。' },
+    { n: 3, title: '项目侧栏', desc: '侧栏只展示已挂载资源；在这里挂载或解绑只改项目引用，不修改、不删除全局连接。' },
+    { n: 4, title: '挂载层（只存引用）', desc: '列表来自 Tauri 全局资源视图，可搜索、按类型筛选、勾选挂载；标注“刚刚在 Tauri 更新”的条目回前台后自动刷新。' },
+    { n: 5, title: 'Tauri 交接入口', desc: '“打开全局资源视图 ↗”唤起 Tauri；在 Tauri 新建或修改连接后，回到 Native 自动刷新可选资源列表。' }
+  ]
+};
+
+/* ============================================================
+   工具函数
+   ============================================================ */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+}
+
+/* ============================================================
+   屏幕切换 / 主题 / 标注
+   ============================================================ */
+function setScreen(screen) {
+  state.screen = screen;
+  document.body.dataset.screen = screen;
+  $$('.proto-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.screen === screen));
+  $$('.screen').forEach(el => el.classList.toggle('active', el.id === 'screen-' + screen));
+  renderNotes();
+  updateAnno();
+  if (screen !== 'resources') $('#projectPop').classList.remove('open');
+}
+
+function renderNotes() {
+  const panel = $('#notesPanel');
+  const items = notes[state.screen] || [];
+  panel.style.gridTemplateColumns = items.length === 5
+    ? 'repeat(5, minmax(0, 1fr))'
+    : items.length > 4 ? 'repeat(3, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))';
+  panel.innerHTML = items.map(it => (
+    '<div class="note-card"><span class="note-num">' + it.n + '</span>' +
+    '<div class="note-body"><strong>' + it.title + '</strong><p>' + it.desc + '</p></div></div>'
+  )).join('');
+}
+
+function updateAnno() {
+  $$('.anno').forEach(el => {
+    const screens = (el.dataset.for || '').split(/\s+/);
+    const visible = state.anno && screens.includes(state.screen);
+    el.style.display = visible ? 'flex' : 'none';
+  });
+}
+
+$('#btnAnno').addEventListener('click', () => {
+  state.anno = !state.anno;
+  document.body.classList.toggle('show-anno', state.anno);
+  $('#btnAnno').classList.toggle('active', state.anno);
+  updateAnno();
+});
+
+$('#btnTheme').addEventListener('click', () => {
+  state.theme = state.theme === 'light' ? 'dark' : 'light';
+  document.body.dataset.theme = state.theme;
+  $('#btnTheme').textContent = state.theme === 'light' ? '深色' : '浅色';
+});
+
+$$('.proto-tab').forEach(btn => btn.addEventListener('click', () => setScreen(btn.dataset.screen)));
+
+/* ============================================================
+   项目切换
+   ============================================================ */
+function toggleProjectPop(force) {
+  const pop = $('#projectPop');
+  if (typeof force === 'boolean') pop.classList.toggle('open', force);
+  else pop.classList.toggle('open');
+}
+$('#projectSwitchBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectPop(); });
+$('#sbMenuBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectPop(true); });
+
+function applyProject(id) {
+  const p = projects[id];
+  if (!p) return;
+  state.project = id;
+  $('#tbProjectName').textContent = p.name;
+  $('#tbProjectMeta').textContent = p.meta;
+  $('#envChip').textContent = p.env;
+  $('#sbProjectIcon').textContent = p.short;
+  $('#sbProjectName').textContent = p.name;
+  $('#sbProjectGoal').textContent = p.sidebarGoal;
+  $('#homeEyebrow').textContent = 'PROJECT · ' + p.name;
+  $('#homeGoal').textContent = '目标：' + p.goal;
+  $$('.project-opt').forEach(el => el.classList.toggle('active', el.dataset.project === id));
+  $('#projectPop').classList.remove('open');
+  showToast('已切换到项目「' + p.name + '」 · 现场已恢复（线框演示）');
+}
+$$('.project-opt').forEach(el => el.addEventListener('click', (e) => { e.stopPropagation(); applyProject(el.dataset.project); }));
+$('#projectPop').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', () => $('#projectPop').classList.remove('open'));
+$('#newProjectBtn').addEventListener('click', () => {
+  $('#projectPop').classList.remove('open');
+  showToast('线框演示：打开「新建项目」— 名称 / 目标 / 从模板创建');
+});
+$('#popManageBtn').addEventListener('click', () => {
+  $('#projectPop').classList.remove('open');
+  showToast('线框演示：全部项目视图（最近项目 / 归档 / 模板）');
+});
+
+/* ============================================================
+   侧栏 / 全局轨 / Tauri 交接
+   ============================================================ */
+$$('[data-open-wb]').forEach(el => el.addEventListener('click', () => setScreen('workbench')));
+$('#sbNewChat').addEventListener('click', () => {
+  setScreen('home');
+  $('#homeComposer').focus();
+  showToast('线框演示：开始一个新的 AI 会话');
+});
+$('#sbOpenResources').addEventListener('click', () => setScreen('resources'));
+$('#sbAddResource').addEventListener('click', () => setScreen('resources'));
+$('#homeManageResources').addEventListener('click', () => setScreen('resources'));
+$('#tabAdd').addEventListener('click', () => setScreen('resources'));
+
+$$('[data-rail]').forEach(el => el.addEventListener('click', () => {
+  const rail = el.dataset.rail;
+  if (rail === 'projects') {
+    setScreen('home');
+    $('#homeComposer').focus();
+  } else if (rail === 'inbox') {
+    showToast('线框演示：收件箱 — 跨项目待审批 1 / 运行中 1 / 最近失败 0');
+  } else if (rail === 'resources') {
+    showToast('线框演示：唤起 Tauri 版「全局资源视图」');
+  } else if (rail === 'settings') {
+    showToast('线框演示：设置（外观沿用 Ctrl+, 现有设置页）');
+  }
+}));
+
+$$('[data-open-tauri]').forEach(el => el.addEventListener('click', () => {
+  showToast('线框演示：唤起 Tauri 版「全局资源视图」；返回后自动刷新资源列表');
+}));
+$('#openTauriTop').addEventListener('click', () => {
+  showToast('线框演示：唤起 Tauri 版「全局资源视图」新建/编辑连接');
+});
+$('#cmdTrigger').addEventListener('click', () => {
+  if (state.screen === 'home') $('#homeComposer').focus();
+  else if (state.screen === 'workbench') $('#dockComposerInput').focus();
+  else setScreen('home');
+});
+$('#sbMenuBtn').addEventListener('click', (e) => e.stopPropagation());
+
+/* ============================================================
+   项目首页交互
+   ============================================================ */
+function startWork(text) {
+  const value = (text || '').trim() || '帮我看一下 billing-api 为什么一直重启，先别改配置。';
+  $('#dockUserText').textContent = value;
+  $('#homeComposer').value = '';
+  setScreen('workbench');
+  setTimeout(() => {
+    const input = $('#dockComposerInput');
+    if (input) input.focus();
+  }, 60);
+}
+$('#homeSend').addEventListener('click', () => startWork($('#homeComposer').value));
+$('#homeComposer').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    startWork($('#homeComposer').value);
+  }
+});
+$$('.quick-chip, .suggest-row').forEach(el => el.addEventListener('click', () => {
+  const text = el.dataset.suggest || el.textContent.trim();
+  $('#homeComposer').value = text;
+  $('#homeComposer').focus();
+}));
+
+/* ============================================================
+   工作区：标签 / AI Dock / 审批
+   ============================================================ */
+$$('.wb-tab').forEach(tab => tab.addEventListener('click', () => {
+  const pane = tab.dataset.pane;
+  state.pane = pane;
+  $$('.wb-tab').forEach(t => t.classList.toggle('active', t === tab));
+  $$('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + pane));
+  const meta = paneMeta[pane];
+  if (meta) {
+    $('#dockPaneLabel').textContent = meta.label;
+    $('#dockResourceLabel').textContent = meta.resource;
+    $('#tabHint').textContent = meta.hint;
+  }
+}));
+
+$('#dockCollapse').addEventListener('click', () => {
+  state.dockCollapsed = true;
+  $('#screen-workbench').classList.add('dock-collapsed');
+});
+$('#dockReopen').addEventListener('click', () => {
+  state.dockCollapsed = false;
+  $('#screen-workbench').classList.remove('dock-collapsed');
+});
+
+function setApprovalUI(mode) {
+  const card = $('#approvalCard');
+  const actions = $('#approvalActions');
+  const result = $('#approvalResult');
+  card.classList.remove('approved', 'cancelled');
+  result.classList.remove('show', 'cancel');
+  if (mode === 'pending') {
+    actions.style.display = 'flex';
+    result.textContent = '';
+    result.classList.remove('show');
+    $('#dockFollowup').style.display = 'none';
+    return;
+  }
+  actions.style.display = 'none';
+  if (mode === 'approved') {
+    card.classList.add('approved');
+    result.textContent = '已执行 · 0.8s · 退出码 0';
+    result.classList.add('show');
+    $('#dockFollowup').style.display = 'flex';
+    $('#dockState').textContent = '待下一步';
+    $('#tbAiStatus').classList.add('running');
+    $('#tbAiText').textContent = 'Agent 待确认 · 1';
+    $('#wbTaskState').textContent = 'Agent 已读取日志 · 等待下一步';
+    const activeSub = document.querySelector('.sb-item.active .sb-item-sub');
+    if (activeSub) activeSub.textContent = '已读取日志 · 等待下一步';
+  } else {
+    card.classList.add('cancelled');
+    result.textContent = '已取消 · 未执行任何命令';
+    result.classList.add('show', 'cancel');
+    $('#dockState').textContent = '已暂停';
+    $('#tbAiStatus').classList.remove('running');
+    $('#tbAiText').textContent = 'Agent 空闲';
+    $('#wbTaskState').textContent = '已暂停 · 未执行命令';
+    const activeSub = document.querySelector('.sb-item.active .sb-item-sub');
+    if (activeSub) activeSub.textContent = '已暂停 · 未执行命令';
+  }
+}
+
+$('#btnApprove').addEventListener('click', () => {
+  if (state.approval !== 'pending') return;
+  state.approval = 'running';
+  $('#approvalActions').style.display = 'none';
+  const result = $('#approvalResult');
+  result.textContent = '执行中…';
+  result.classList.add('show');
+  setTimeout(() => {
+    state.approval = 'approved';
+    setApprovalUI('approved');
+    showToast('已执行只读命令，结果已回写到终端与会话时间线');
+  }, 700);
+});
+
+$('#btnReject').addEventListener('click', () => {
+  if (state.approval !== 'pending') return;
+  state.approval = 'rejected';
+  setApprovalUI('rejected');
+  showToast('已取消：未执行任何命令');
+});
+
+$('#btnEditCmd').addEventListener('click', () => showToast('线框演示：进入命令编辑态，编辑后仍需再次确认'));
+$('#dockSend').addEventListener('click', () => {
+  const input = $('#dockComposerInput');
+  const text = input.value.trim();
+  if (!text) {
+    input.focus();
+    return;
+  }
+  input.value = '';
+  showToast('线框演示：已发送到当前 AI 线程（实际由 app-core AI 任务执行）');
+});
+$('#dockComposerInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    $('#dockSend').click();
+  }
+});
+$('#wbSplitBtn').addEventListener('click', () => showToast('线框演示：分屏选择另一已挂载资源（终端 / 数据库 / 文件）'));
+
+/* ============================================================
+   资源挂载：筛选 / 搜索 / 勾选
+   ============================================================ */
+let activeKind = 'all';
+function applyResourceFilter() {
+  const q = $('#resSearch').value.trim().toLowerCase();
+  $$('#resList .res-row').forEach(row => {
+    const kindOk = activeKind === 'all' || row.dataset.kind === activeKind;
+    const textOk = !q || (row.dataset.text || '').toLowerCase().includes(q) || row.textContent.toLowerCase().includes(q);
+    row.classList.toggle('hidden', !(kindOk && textOk));
+  });
+}
+$$('#resFilters .filter-chip').forEach(chip => chip.addEventListener('click', () => {
+  activeKind = chip.dataset.kind;
+  $$('#resFilters .filter-chip').forEach(c => c.classList.toggle('active', c === chip));
+  applyResourceFilter();
+}));
+$('#resSearch').addEventListener('input', applyResourceFilter);
+
+function updateResCount() {
+  const n = $$('.res-check:checked').length;
+  $('#resCount').textContent = n === 4 ? '已选择 4 项 · 3 项已挂载' : '已选择 ' + n + ' 项 · 点击确认更新挂载';
+}
+$$('.res-check').forEach(cb => cb.addEventListener('change', updateResCount));
+
+$('#resCancel').addEventListener('click', () => setScreen('workbench'));
+$('#resConfirm').addEventListener('click', () => {
+  const n = $$('.res-check:checked').length;
+  showToast('已更新项目挂载：' + n + ' 项资源（只保存引用，不修改全局资源）');
+  setScreen('workbench');
+});
+
+/* ============================================================
+   键盘快捷键（原型演示）
+   ============================================================ */
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    $('#cmdTrigger').click();
+  }
+  if (e.key === 'Escape') {
+    $('#projectPop').classList.remove('open');
+    if (state.screen === 'resources') setScreen('workbench');
+  }
+});
+
+/* 初始化 */
+renderNotes();
+updateAnno();
+updateResCount();
+</script>
+</body>
+</html>

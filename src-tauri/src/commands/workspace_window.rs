@@ -743,8 +743,7 @@ fn place_main_for_boot(
     window: &tauri::WebviewWindow,
     resolved: Option<&WindowBounds>,
 ) {
-    let _ = window.set_background_color(Some(tauri::window::Color(14, 20, 25, 255)));
-    if let Some(b) = resolved {
+        if let Some(b) = resolved {
         MAIN_PENDING_MAXIMIZE.store(b.maximized, Ordering::SeqCst);
     } else {
         MAIN_PENDING_MAXIMIZE.store(false, Ordering::SeqCst);
@@ -779,8 +778,7 @@ fn show_splash_window(app: &AppHandle) {
     let resolved = resolved_main_bounds(app);
     let (pos_x, pos_y) = splash_center_position(app, resolved.as_ref());
 
-    let _ = window.set_background_color(Some(tauri::window::Color(14, 20, 25, 255)));
-    let _ = window.set_resizable(false);
+        let _ = window.set_resizable(false);
     let _ = window.set_size(tauri::LogicalSize::new(SPLASH_WIDTH, SPLASH_HEIGHT));
     let _ = window.set_position(tauri::PhysicalPosition::new(pos_x, pos_y));
     let _ = window.unminimize();
@@ -801,8 +799,7 @@ fn expand_main_window(app: &AppHandle) {
     };
     MAIN_SPLASH_SHOWN.store(true, Ordering::SeqCst);
 
-    let _ = window.set_background_color(Some(tauri::window::Color(14, 20, 25, 255)));
-    let _ = window.set_resizable(true);
+        let _ = window.set_resizable(true);
 
     if let Some(bounds) = resolved_main_bounds(app) {
         apply_startup_bounds(&window, &bounds);
@@ -911,7 +908,7 @@ pub fn create_main_window(app: &AppHandle) -> Result<(), String> {
         .visible(false)
         .focused(false)
         .resizable(false)
-        .background_color(tauri::window::Color(14, 20, 25, 255))
+        .transparent(true)
         .build()
         .map_err(|e| format!("创建主窗口失败: {e}"))?;
 
@@ -1060,10 +1057,11 @@ pub async fn open_workspace_window(
         .resizable(true)
         .closable(true)
         .decorations(false)
+        .transparent(true)
         .focused(true)
         .visible(true)
-        // 与前端 --bg / boot-splash 对齐，避免跨 DPI 时原生客户区与 WebView 表面色差形成「小灰块」
-        .background_color(tauri::window::Color(26, 23, 23, 255))
+        // 透明窗口：不透明模式下由 CSS 涂满实色背景，材质模式下透出系统 backdrop
+        .transparent(true)
         .data_directory(data_dir)
         .initialization_script(&init_script)
         .disable_drag_drop_handler()
@@ -1099,8 +1097,7 @@ pub async fn open_workspace_window(
         apply_bounds_to_window(&window, b);
     }
 
-    let _ = window.set_background_color(Some(tauri::window::Color(26, 23, 23, 255)));
-    #[cfg(windows)]
+        #[cfg(windows)]
     crate::webview_dpi::hook_window(&window);
 
     window.on_window_event(move |event| {

@@ -43,7 +43,7 @@ export const MONOSPACE_FONT_CANDIDATES = [
 ] as const;
 
 /** 常见 UI 字体候选（Web 回退探测用） */
-const COMMON_UI_FONT_CANDIDATES = [
+export const COMMON_UI_FONT_CANDIDATES = [
   "Segoe UI",
   "Arial",
   "Arial Black",

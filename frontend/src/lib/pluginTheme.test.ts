@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   FALLBACK_THEME_TOKENS,
+  applyPluginThemeToDocument,
   parseThemeTokens,
   pickActiveThemePluginId,
   themeTokensRel,
@@ -73,5 +74,43 @@ describe("pluginTheme", () => {
     expect(themeTokensRel({ contributes: { themes: { tokens: "ui/skin.json" } } })).toBe(
       "ui/skin.json",
     );
+  });
+});
+
+describe("applyPluginThemeToDocument", () => {
+  afterEach(() => {
+    const root = document.documentElement;
+    root.removeAttribute("data-plugin-theme");
+    root.style.removeProperty("--accent");
+    root.style.removeProperty("--color-accent");
+    root.style.removeProperty("--border-focus");
+  });
+
+  it("应用主题包时跳过强调色变量，不覆盖用户强调色", () => {
+    const root = document.documentElement;
+    root.style.setProperty("--accent", "#30b0c7");
+    root.style.setProperty("--color-accent", "#30b0c7");
+    const tokens = parseThemeTokens(
+      JSON.stringify({
+        css: {
+          dark: {
+            "--accent": "#007aff",
+            "--accent-hover": "#0056b3",
+            "--border-focus": "#007aff",
+            "--surface": "#123456",
+          },
+        },
+        terminal: {
+          dark: { background: "#000", foreground: "#fff" },
+          light: { background: "#fff", foreground: "#000" },
+        },
+      }),
+    );
+    expect(tokens).not.toBeNull();
+    applyPluginThemeToDocument(tokens!, true);
+    expect(root.getAttribute("data-plugin-theme")).toBe("1");
+    expect(root.style.getPropertyValue("--accent")).toBe("#30b0c7");
+    expect(root.style.getPropertyValue("--color-accent")).toBe("#30b0c7");
+    expect(root.style.getPropertyValue("--border-focus")).toBe("");
   });
 });

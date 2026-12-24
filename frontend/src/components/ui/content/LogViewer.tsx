@@ -49,9 +49,10 @@ function readLogTerminalTheme(): ITheme {
     style.getPropertyValue("color-scheme").trim() === "light";
 
   if (isLight) {
-    // 浅色主题：背景跟随 --bg-deeper（浅灰），ANSI 用深色保证对比度
+    // 浅色主题：背景跟随 --bg-deeper-solid（浅灰），ANSI 用深色保证对比度
+    // 材质模式下 --bg-deeper 是 color-mix(...) 表达式，xterm 只接受实色
     return {
-      background: get("--bg-deeper", "#e8e8ed"),
+      background: get("--bg-deeper-solid", get("--bg-deeper", "#e8e8ed")),
       foreground: get("--fg", "#1d1d1f"),
       cursor: get("--fg", "#1d1d1f"),
       selectionBackground: get("--accent-soft", "rgba(0, 122, 255, 0.18)"),
@@ -76,9 +77,9 @@ function readLogTerminalTheme(): ITheme {
 
   // 暗色主题：保留原配色，语义色从 CSS 变量读取保持一致
   return {
-    background: get("--bg-deeper", "#1a1717"),
+    background: get("--bg-deeper-solid", get("--bg-deeper", "#1a1717")),
     foreground: get("--fg", "#fdfcfc"),
-    cursor: get("--bg-deeper", "#1a1717"),
+    cursor: get("--bg-deeper-solid", get("--bg-deeper", "#1a1717")),
     selectionBackground: get("--accent-soft", "rgba(0, 122, 255, 0.12)"),
     black: get("--bg-deeper", "#1a1717"),
     red: get("--danger", "#ff3b30"),
@@ -155,7 +156,7 @@ export function LogViewer({
         '"Berkeley Mono", "IBM Plex Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", ui-monospace, monospace',
       scrollback: 10000,
       theme: readLogTerminalTheme(),
-      allowTransparency: true,
+      allowTransparency: false,
     });
     (term.options as typeof term.options & { copyOnSelect?: boolean }).copyOnSelect = copyOnSelect;
     const fitAddon = new FitAddon();

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "r
 import { Select, type SelectOption } from "../ui/form/Select";
 import {
   clearSystemFontCache,
+  COMMON_UI_FONT_CANDIDATES,
   detectAllSystemFonts,
   detectMonospaceFonts,
   MONOSPACE_FONT_CANDIDATES,
@@ -25,9 +26,9 @@ function fontPreviewStyle(fontFamily: string): CSSProperties {
 }
 
 function fallbackFonts(monospaceOnly: boolean, value: string): string[] {
-  const base = monospaceOnly
+  const base: string[] = monospaceOnly
     ? [...MONOSPACE_FONT_CANDIDATES]
-    : [...MONOSPACE_FONT_CANDIDATES, "Segoe UI", "Arial", "Microsoft YaHei", "SimSun"];
+    : [...COMMON_UI_FONT_CANDIDATES, ...MONOSPACE_FONT_CANDIDATES];
   if (value.trim() && !base.includes(value)) {
     return [value.trim(), ...base];
   }

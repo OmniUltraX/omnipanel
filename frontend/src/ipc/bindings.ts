@@ -797,6 +797,10 @@ export const commands = {
 	localKillProcess: (pid: number) => typedError<null, OmniError_Serialize>(__TAURI_INVOKE("local_kill_process", { pid })),
 	/**  枚举本机已安装字体族名（可选仅等宽字体）。 */
 	listSystemFonts: (monospaceOnly: boolean | null) => typedError<string[], OmniError_Serialize>(__TAURI_INVOKE("list_system_fonts", { monospaceOnly })),
+	/**  查询当前系统支持的窗口材质。 */
+	appearanceWindowCapabilities: () => typedError<WindowMaterialCapabilities, OmniError_Serialize>(__TAURI_INVOKE("appearance_window_capabilities")),
+	/**  对所有应用窗口应用（或清除）指定窗口材质，并同步原生窗口明暗主题。 */
+	appearanceApplyWindowMaterial: (material: string, dark: boolean) => typedError<AppliedWindowMaterial, OmniError_Serialize>(__TAURI_INVOKE("appearance_apply_window_material", { material, dark })),
 	/**
 	 *  创建 SSH 隧道（端口转发）。
 	 *  通过 SSH exec 运行 `ssh -L/-R/-D` 命令实现，隧道进程在后台运行。
@@ -6892,6 +6896,21 @@ export type ToolState =
 
 /**  隧道类型。 */
 export type TunnelType = "local" | "remote" | "dynamic";
+
+export type AppliedWindowMaterial = {
+	applied: string,
+	fallbackReason: string | null,
+};
+
+export type WindowMaterialCapabilities = {
+	/**  "windows" | "macos" | "linux" */
+	os: string,
+	/**  Windows build number（如 22631） */
+	build: number | null,
+	/**  ["none", "mica", "mica-alt", "acrylic", "blur"] 的子集 */
+	supported: string[],
+	notes: string | null,
+};
 
 export type UpdateInfo = {
 	available: boolean,

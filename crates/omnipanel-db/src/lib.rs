@@ -104,6 +104,8 @@ pub use redis_ops::{
     RedisStreamConsumerCleanupResult, RedisStreamEntry, RedisStreamGroup,
     RedisStreamMonitorSnapshot, RedisStreamPendingEntry, RedisStreamRangeResult,
 };
+#[cfg(feature = "sqlite")]
+pub use sqlite::SqliteDriver;
 #[cfg(feature = "sqlserver")]
 pub use sqlserver::SqlServerDriver;
 

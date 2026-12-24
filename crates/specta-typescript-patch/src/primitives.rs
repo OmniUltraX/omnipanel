@@ -2251,11 +2251,12 @@ fn reference_dt(
                 )
                 .map_err(|err| err.with_inline_trace(types.get(r), inline_path))
             }
-            NamedReferenceType::Recursive(cycle) => Err(Error::infinite_recursive_inline_type(
-                path_string(&location),
-                format!("{r:?}"),
-                cycle.clone(),
-            )),
+            // 递归内联类型（如 serde_json::Value）无法展开为有限 TS 联合，降级为 unknown。
+            // 与历史上 bindings.ts 中 SqlExecResultPage.rows: unknown[][] 保持一致。
+            NamedReferenceType::Recursive(_) => {
+                s.push_str("unknown");
+                Ok(())
+            }
         },
         Reference::Opaque(r) => reference_opaque_dt(s, exporter, format, types, r, location),
     }

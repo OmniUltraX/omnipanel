@@ -399,6 +399,8 @@ fn export_ipc_bindings() {
         commands::system::local_process_detail,
         commands::system::local_kill_process,
         commands::system::list_system_fonts,
+        commands::appearance::appearance_window_capabilities,
+        commands::appearance::appearance_apply_window_material,
         commands::ssh::ssh_create_tunnel,
         commands::ssh::ssh_close_tunnel,
         commands::ssh::ssh_list_tunnels,
@@ -1461,6 +1463,9 @@ fn build_and_run_tauri() {
             commands::system::local_process_detail,
             commands::system::local_kill_process,
             commands::system::list_system_fonts,
+            // Appearance — window material
+            commands::appearance::appearance_window_capabilities,
+            commands::appearance::appearance_apply_window_material,
             // Updater
             commands::updater::check_update,
             commands::updater::install_update,

@@ -25,6 +25,26 @@
         --relation-display-col-bg: color-mix(in srgb, var(--accent) 18%, var(--surface));
     }
 
+    /* 材质模式：选中/当前位置高亮需要和卡片同级的实体感，
+     * 使用实色 surface-solid 与强调色混合，避免半透明叠底透出下层文字或冲淡成灰蓝。
+     */
+    html[data-window-material]:not([data-window-material="none"]) .db-module-dock,
+    html[data-window-material]:not([data-window-material="none"]) .db-module-transfer {
+        --accent-soft: color-mix(in srgb, var(--accent) 22%, var(--surface-solid));
+    }
+
+    html[data-theme="light"][data-window-material]:not([data-window-material="none"]) .db-module-dock,
+    html[data-theme="light"][data-window-material]:not([data-window-material="none"]) .db-module-transfer {
+        --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--surface-solid));
+    }
+
+    html[data-window-material]:not([data-window-material="none"]) .db-module-dock .sidebar-tree-node--active .tree-label-name,
+    html[data-window-material]:not([data-window-material="none"]) .db-module-transfer .sidebar-tree-node--active .tree-label-name,
+    html[data-window-material]:not([data-window-material="none"]) .db-module-dock .tree-node.sidebar-tree-node--active .tree-label-name,
+    html[data-window-material]:not([data-window-material="none"]) .db-module-transfer .tree-node.sidebar-tree-node--active .tree-label-name {
+        font-weight: 600;
+    }
+
     .db-layout {
         display: flex;
         flex: 1;

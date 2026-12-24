@@ -25,6 +25,7 @@ import {
 } from "../sql/sqlEditorTheme";
 import { restoreDockWindowChromeAfterLayout } from "../../../lib/restoreDockWindowChromeAfterLayout";
 import { useSettingsStore } from "../../../stores/settingsStore";
+import { resolveCodeFontStack } from "../../../lib/appearanceFonts";
 import {
   createTablePreviewQueryCompletionSource,
   type TablePreviewQueryMode,
@@ -90,8 +91,11 @@ export function TablePreviewQuerySqlInput({
 
   const sqlKeywordCase = useSettingsStore((s) => s.sqlKeywordCase);
   const sqlEditorFontFamily = useSettingsStore((s) => s.sqlEditorFontFamily);
+  const codeFontMode = useSettingsStore((s) => s.codeFontMode);
+  const monoFontFamily = useSettingsStore((s) => s.monoFontFamily);
   const sqlEditorFontSize = useSettingsStore((s) => s.sqlEditorFontSize);
   const sqlEditorLineHeight = useSettingsStore((s) => s.sqlEditorLineHeight);
+  const codeFontStack = resolveCodeFontStack({ codeFontMode, sqlEditorFontFamily, monoFontFamily });
 
   columnsRef.current = columnMeta;
   modeRef.current = mode;
@@ -342,7 +346,7 @@ export function TablePreviewQuerySqlInput({
     view.dispatch({
       effects: themeCompartment.reconfigure(
         getSqlInlineInputThemeExtensions(isLightTheme(), {
-          fontFamily: sqlEditorFontFamily,
+          fontFamily: codeFontStack,
           fontSize: sqlEditorFontSize,
           lineHeight: sqlEditorLineHeight,
         }),
@@ -350,7 +354,7 @@ export function TablePreviewQuerySqlInput({
     });
     restoreDockWindowChromeAfterLayout("database");
   }, [
-    sqlEditorFontFamily,
+    codeFontStack,
     sqlEditorFontSize,
     sqlEditorLineHeight,
     themeCompartment,

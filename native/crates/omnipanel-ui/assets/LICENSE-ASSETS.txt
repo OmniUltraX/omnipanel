@@ -1,0 +1,16 @@
+Assets in this directory are copied from the official OmniPanel desktop
+sources for style alignment of the experimental native GPUI shell.
+
+- icon-32.png: src-tauri/icons/32x32.png (product icon; OmniPanel is MIT).
+- icons/terminal.svg, icons/database.svg: path data taken from
+  frontend/src/components/ui/icons/Icons.tsx and
+  frontend/src/lib/sidebarNav.tsx in the 0.8.58 checkout
+  (/workspace/omnipanel-docker-check/fixed). Same 24×24 / stroke 1.8
+  marks used by the official left nav (IconTerminal / IconDatabase).
+  Those files do not carry a separate third-party license header; they
+  ship as part of the MIT-licensed OmniPanel frontend. Do not treat them
+  as newly designed marks.
+
+The official 0.8.59 tree (commit 91ea8c63) was not copied from the
+Windows working copy; leftover 0.8.59 UI fixes did not change these
+icon path shapes or the dark theme tokens used here.

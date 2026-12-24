@@ -27,6 +27,7 @@ import {
 import { recordTerminalSessionActivity } from "../stores/terminalSessionActivity";
 import { useConnectionStore } from "../stores/connectionStore";
 import { useSettingsStore } from "../stores/settingsStore";
+import { resolveTerminalFontStack } from "../lib/appearanceFonts";
 import { setTerminalSelection } from "../lib/hostSelection";
 import { useTerminalBackendStateStore } from "../stores/terminalBackendStateStore";
 import { useTerminalTransportStore } from "../stores/terminalTransportStore";
@@ -1897,10 +1898,12 @@ export function useTerminal(
           cursorBlink: settings.terminalCursorBlink,
           cursorStyle: settings.terminalCursorStyle,
           fontSize: settings.terminalFontSize,
-          fontFamily: `"${settings.terminalFontFamily}", "IBM Plex Mono", ui-monospace, "Cascadia Code", "Fira Code", Menlo, Consolas, monospace`,
+          fontFamily: resolveTerminalFontStack(settings),
           lineHeight: settings.terminalLineHeight,
           theme: getTerminalTheme(resolveActiveAppTheme()),
           allowProposedApi: true,
+          // 材质模式下终端使用实色阅读底（见 terminalTheme.ts），保持 xterm 字形抗锯齿清晰
+          allowTransparency: false,
           scrollback: settings.terminalScrollback,
           // 与 FitAddon / Viewport 预留宽度一致，避免 screen 与 scrollable 差一截
           overviewRuler: { width: 10 },
@@ -2199,8 +2202,26 @@ export function useTerminal(
     );
     observer.observe(container);
 
+    const unsubTerminalFont = useSettingsStore.subscribe((state, prev) => {
+      if (
+        state.terminalFontMode === prev.terminalFontMode &&
+        state.terminalFontFamily === prev.terminalFontFamily &&
+        state.monoFontFamily === prev.monoFontFamily
+      ) {
+        return;
+      }
+      if (!term) return;
+      term.options.fontFamily = resolveTerminalFontStack(state);
+      try {
+        fitTerminalRef.current();
+      } catch {
+        /* ignore fit errors during transient layout states */
+      }
+    });
+
     return () => {
       destroyed = true;
+      unsubTerminalFont();
       fitTerminalRef.current = () => {};
       observer.disconnect();
       preInitObserver?.disconnect();

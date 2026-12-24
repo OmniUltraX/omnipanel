@@ -187,13 +187,13 @@ pub fn ensure_module_window(app: &AppHandle, module_key: &str) -> Result<String,
         .resizable(true)
         .closable(true)
         .decorations(false)
+        .transparent(true)
         .focused(false)
         .visible(false)
         // 按需创建时保持隐藏且不占任务栏；show 时再恢复
         .skip_taskbar(true)
         .center()
-        .background_color(tauri::window::Color(26, 23, 23, 255))
-        // Windows + additionalBrowserArgs：子窗必须独立 data_directory，不能与 main 共用
+        // 透明窗口：不透明模式下由 CSS 涂满实色背景，材质模式下透出系统 backdrop
         .data_directory(data_dir)
         .initialization_script(&init_script)
         .disable_drag_drop_handler()
@@ -210,7 +210,6 @@ pub fn ensure_module_window(app: &AppHandle, module_key: &str) -> Result<String,
     // windows cannot intercept pointer events, so no passthrough is needed.
     #[cfg(not(target_os = "linux"))]
     let _ = window.set_ignore_cursor_events(true);
-    let _ = window.set_background_color(Some(tauri::window::Color(26, 23, 23, 255)));
     #[cfg(windows)]
     crate::webview_dpi::hook_window(&window);
     // 尽早触发 snap attach：置 isAttached，按钮进 DOM 后由插件 MutationObserver 补绑

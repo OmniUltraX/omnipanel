@@ -22,6 +22,7 @@ import { getSearchHighlightExtension, updateSearchHighlight } from "../../../mod
 import { getSqlEditorThemeExtensions, isLightTheme } from "../../../modules/database/sql/sqlEditorTheme";
 import { attachSqlEditorWheelZoom } from "../../../modules/database/sql/sqlEditorZoom";
 import { useSettingsStore } from "../../../stores/settingsStore";
+import { resolveCodeFontStack } from "../../../lib/appearanceFonts";
 import { restoreDockWindowChromeAfterLayout } from "../../../lib/restoreDockWindowChromeAfterLayout";
 import { createEditorSearchExtensions } from "./editorSearch";
 
@@ -129,8 +130,11 @@ export function CodeEditor({
   className,
 }: CodeEditorProps) {
   const sqlEditorFontFamily = useSettingsStore((s) => s.sqlEditorFontFamily);
+  const codeFontMode = useSettingsStore((s) => s.codeFontMode);
+  const monoFontFamily = useSettingsStore((s) => s.monoFontFamily);
   const sqlEditorFontSize = useSettingsStore((s) => s.sqlEditorFontSize);
   const sqlEditorLineHeight = useSettingsStore((s) => s.sqlEditorLineHeight);
+  const codeFontStack = resolveCodeFontStack({ codeFontMode, sqlEditorFontFamily, monoFontFamily });
 
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -161,7 +165,7 @@ export function CodeEditor({
       ...createEditorSearchExtensions(),
       themeCompartment.current.of(
         getSqlEditorThemeExtensions(isLightTheme(), {
-          fontFamily: sqlEditorFontFamily,
+          fontFamily: codeFontStack,
           fontSize: sqlEditorFontSize,
           lineHeight: sqlEditorLineHeight,
         }),
@@ -238,7 +242,7 @@ export function CodeEditor({
       view.dispatch({
         effects: themeCompartment.current.reconfigure(
           getSqlEditorThemeExtensions(isLightTheme(), {
-            fontFamily: sqlEditorFontFamily,
+            fontFamily: codeFontStack,
             fontSize: sqlEditorFontSize,
             lineHeight: sqlEditorLineHeight,
           }),
@@ -250,7 +254,7 @@ export function CodeEditor({
       attributeFilter: ["data-theme"],
     });
     return () => observer.disconnect();
-  }, [sqlEditorFontFamily, sqlEditorFontSize, sqlEditorLineHeight]);
+  }, [codeFontStack, sqlEditorFontSize, sqlEditorLineHeight]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -258,14 +262,14 @@ export function CodeEditor({
     view.dispatch({
       effects: themeCompartment.current.reconfigure(
         getSqlEditorThemeExtensions(isLightTheme(), {
-          fontFamily: sqlEditorFontFamily,
+          fontFamily: codeFontStack,
           fontSize: sqlEditorFontSize,
           lineHeight: sqlEditorLineHeight,
         }),
       ),
     });
     restoreDockWindowChromeAfterLayout("database");
-  }, [sqlEditorFontFamily, sqlEditorFontSize, sqlEditorLineHeight]);
+  }, [codeFontStack, sqlEditorFontSize, sqlEditorLineHeight]);
 
   return (
     <div

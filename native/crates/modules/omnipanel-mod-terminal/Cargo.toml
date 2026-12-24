@@ -1,0 +1,15 @@
+[package]
+name = "omnipanel-mod-terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "OmniPanel native terminal module: descriptor + presentation helpers (P1 scaffold)."
+
+[dependencies]
+omnipanel-app-core = { path = "../../omnipanel-app-core" }
+omnipanel-ui = { path = "../../omnipanel-ui" }
+gpui-kit = { version = "=1.0.0", default-features = true }
+
+[dev-dependencies]
+# Mock-platform GPUI 无头测试（与可执行壳共用同一 feature 统一结果）。
+gpui-test = { package = "gpui", version = "=0.3.0", features = ["test-support"] }

@@ -195,6 +195,12 @@
     background: var(--bg);
 }
 
+/* 右上角窗控/关闭按钮贴到弹窗边缘：去掉右侧留白，按钮撑满标题栏高度 */
+.subwindow-header:has(> .subwindow-win-controls:last-child),
+.subwindow-header:has(> .subwindow-close:last-child) {
+    padding-right: 0;
+}
+
 .subwindow-header--draggable {
     cursor: default;
     user-select: none;
@@ -329,6 +335,13 @@
 
 .subwindow-close {
     flex-shrink: 0;
+    align-self: stretch;
+    width: 40px !important;
+    height: auto !important;
+    min-width: 40px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
 }
 
 .ai-subwindow .subwindow-header {

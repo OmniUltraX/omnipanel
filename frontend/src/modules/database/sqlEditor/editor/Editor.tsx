@@ -40,6 +40,7 @@ import type { DbConnectionConfig } from "../../api";
 import { createSqlEditorExtensions } from "./extensions";
 import { getShortcutKeys, matchesShortcut } from "../../../../stores/shortcutsStore";
 import { useSettingsStore } from "../../../../stores/settingsStore";
+import { resolveCodeFontStack } from "../../../../lib/appearanceFonts";
 import type { SqlGotoTableTarget } from "../language/sqlGotoTable";
 /** 打开方式：独立查询页（sql）或侧栏点表后的表数据预览（data）。 */
 export type SqlEditorOpenMode = "query" | "table";
@@ -206,8 +207,11 @@ export const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function Sq
   ref,
 ) {
   const sqlEditorFontFamily = useSettingsStore((s) => s.sqlEditorFontFamily);
+  const codeFontMode = useSettingsStore((s) => s.codeFontMode);
+  const monoFontFamily = useSettingsStore((s) => s.monoFontFamily);
   const sqlEditorFontSize = useSettingsStore((s) => s.sqlEditorFontSize);
   const sqlEditorLineHeight = useSettingsStore((s) => s.sqlEditorLineHeight);
+  const codeFontStack = resolveCodeFontStack({ codeFontMode, sqlEditorFontFamily, monoFontFamily });
   const sqlKeywordCase = useSettingsStore((s) => s.sqlKeywordCase);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -574,7 +578,7 @@ export const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function Sq
       view.dispatch({
         effects: themeCompartment.current.reconfigure(
           getSqlEditorThemeExtensions(isLightTheme(), {
-            fontFamily: sqlEditorFontFamily,
+            fontFamily: codeFontStack,
             fontSize: sqlEditorFontSize,
             lineHeight: sqlEditorLineHeight,
           }),
@@ -586,7 +590,7 @@ export const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function Sq
       attributeFilter: ["data-theme"],
     });
     return () => observer.disconnect();
-  }, [sqlEditorFontFamily, sqlEditorFontSize, sqlEditorLineHeight]);
+  }, [codeFontStack, sqlEditorFontSize, sqlEditorLineHeight]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -594,14 +598,14 @@ export const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function Sq
     view.dispatch({
       effects: themeCompartment.current.reconfigure(
         getSqlEditorThemeExtensions(isLightTheme(), {
-          fontFamily: sqlEditorFontFamily,
+          fontFamily: codeFontStack,
           fontSize: sqlEditorFontSize,
           lineHeight: sqlEditorLineHeight,
         }),
       ),
     });
     restoreDockWindowChromeAfterLayout("database");
-  }, [sqlEditorFontFamily, sqlEditorFontSize, sqlEditorLineHeight]);
+  }, [codeFontStack, sqlEditorFontSize, sqlEditorLineHeight]);
 
   // run-current-sql：Ctrl+Enter / Ctrl+Shift+R（执行光标所在语句）
   useEffect(() => {

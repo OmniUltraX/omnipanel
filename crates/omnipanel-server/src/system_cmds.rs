@@ -32,6 +32,42 @@ pub async fn list_system_fonts(monospace_only: Option<bool>) -> Result<Vec<Strin
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WindowMaterialCapabilities {
+    pub os: String,
+    pub build: Option<u32>,
+    pub supported: Vec<String>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppliedWindowMaterial {
+    pub applied: String,
+    pub fallback_reason: Option<String>,
+}
+
+/// Web 版：不支持原生窗口材质，返回仅 none。
+pub async fn appearance_window_capabilities() -> Result<WindowMaterialCapabilities, OmniError> {
+    Ok(WindowMaterialCapabilities {
+        os: "web".into(),
+        build: None,
+        supported: vec!["none".into()],
+        notes: Some("Web 版不支持原生窗口材质。".into()),
+    })
+}
+
+pub async fn appearance_apply_window_material(
+    material: String,
+    _dark: bool,
+) -> Result<AppliedWindowMaterial, OmniError> {
+    Ok(AppliedWindowMaterial {
+        applied: "none".into(),
+        fallback_reason: Some(format!("当前环境不支持窗口材质：{material}")),
+    })
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AiServicesHealth {
     pub enabled: bool,
     pub port: u16,

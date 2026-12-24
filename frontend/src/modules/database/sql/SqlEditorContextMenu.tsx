@@ -17,6 +17,7 @@ import { toCsv } from "../shared/csvExport";
 import { writeToClipboard } from "../panel/useDatabasePanelCsvExport";
 import { sendToAiDock } from "../../../lib/ai/sendToAiDock";
 import { useSettingsStore } from "../../../stores/settingsStore";
+import { resolveCodeFontStack } from "../../../lib/appearanceFonts";
 import type { DatabaseSchema } from "../types";
 import type { QueryResult } from "../workspace/dbWorkspaceState";
 import type { SqlEditorHandle, SqlEditorSelection } from "./SqlEditor";
@@ -115,8 +116,11 @@ export function SqlEditorContextMenu({
   onDesignTable: (target: { database: string; table: string }) => void;
 }) {
   const { t } = useI18n();
-  const fontFamily = useSettingsStore((s) => s.sqlEditorFontFamily);
   const fontSize = useSettingsStore((s) => s.sqlEditorFontSize);
+  const codeFontMode = useSettingsStore((s) => s.codeFontMode);
+  const monoFontFamily = useSettingsStore((s) => s.monoFontFamily);
+  const sqlEditorFontFamily = useSettingsStore((s) => s.sqlEditorFontFamily);
+  const fontFamily = resolveCodeFontStack({ codeFontMode, sqlEditorFontFamily, monoFontFamily });
   const [ddlOpen, setDdlOpen] = useState(false);
   const [ddlText, setDdlText] = useState("");
   const [ddlLoading, setDdlLoading] = useState(false);

@@ -18,10 +18,61 @@ import {
   rememberRecentModelIds,
 } from "../lib/ai/recentModelOptions";
 import { isOmnipanelWebBuild } from "../lib/isTauriRuntime";
+import {
+  clampDensityScale,
+  DEFAULT_DENSITY_REGIONS,
+  DENSITY_PRESETS,
+  isUiDensity,
+  matchDensityPreset,
+  normalizeDensityRegions,
+  type DensityPreset,
+  type DensityRegion,
+  type DensityRegions,
+  type UiDensity,
+} from "../lib/densityTokens";
+import {
+  isAccentColor,
+  normalizeHexColor,
+  type AccentColor,
+} from "../lib/accentPalette";
+import {
+  clampWindowMaterialLayerFloor,
+  clampWindowMaterialOpacity,
+  isActiveWindowMaterial,
+  isMotionLevel,
+  isSidebarPosition,
+  isWindowMaterial,
+  isWindowMaterialLayerKey,
+  resolveWindowMaterialLayerFloors,
+  sanitizeWindowMaterialLayerFloors,
+  type ActiveWindowMaterial,
+  type MotionLevel,
+  type SidebarPosition,
+  type WindowMaterial,
+  type WindowMaterialLayerFloorsOverride,
+  type WindowMaterialLayerKey,
+} from "../lib/windowMaterial";
+import { clampUiFontSize } from "../lib/appearanceFonts";
+import {
+  applyAccentVars,
+  applyAppearanceToDocument,
+  type AppearanceApplyState,
+} from "../lib/appearanceApply";
 
 export type Locale = "zh-CN" | "en-US";
-export type UiDensity = "compact" | "standard" | "comfortable";
 export type Theme = "system" | "light" | "dark";
+
+export * from "../lib/densityTokens";
+export * from "../lib/accentPalette";
+export * from "../lib/windowMaterial";
+export {
+  UI_FONT_SIZE_OPTIONS,
+  DEFAULT_UI_FONT_SIZE,
+  clampUiFontSize,
+  resolveTerminalFontStack,
+  resolveCodeFontStack,
+  resolveMonoFontStack,
+} from "../lib/appearanceFonts";
 
 /** 主窗口 / 工作区独立窗口点击关闭时的行为 */
 export type CloseBehavior = "ask" | "tray" | "quit";
@@ -42,29 +93,6 @@ export function normalizeDatabaseTableDetailPosition(
   if (value === "right" || value === "bottom") return value;
   return "right";
 }
-
-/** 强调色预设：影响全局 --accent / --accent-hover / --accent-active / --accent-soft 变量 */
-export type AccentColor = "blue" | "green" | "orange" | "red" | "purple";
-
-export interface AccentPalette {
-  id: AccentColor;
-  /** UI 中显示的色块 */
-  swatch: string;
-  accent: string;
-  accentHover: string;
-  accentActive: string;
-  accentSoft: string;
-}
-
-export const ACCENT_PRESETS: Record<AccentColor, AccentPalette> = {
-  blue:   { id: "blue",   swatch: "#007aff", accent: "#007aff", accentHover: "#0056b3", accentActive: "#004085", accentSoft: "rgba(0, 122, 255, 0.12)" },
-  green:  { id: "green",  swatch: "#30d158", accent: "#30d158", accentHover: "#27ae44", accentActive: "#1f8a36", accentSoft: "rgba(48, 209, 88, 0.12)" },
-  orange: { id: "orange", swatch: "#ff9f0a", accent: "#ff9f0a", accentHover: "#e08a00", accentActive: "#b37000", accentSoft: "rgba(255, 159, 10, 0.12)" },
-  red:    { id: "red",    swatch: "#ff3b30", accent: "#ff3b30", accentHover: "#e02e23", accentActive: "#b3241c", accentSoft: "rgba(255, 59, 48, 0.12)" },
-  purple: { id: "purple", swatch: "#bf5af2", accent: "#bf5af2", accentHover: "#a13ed4", accentActive: "#8030a8", accentSoft: "rgba(191, 90, 242, 0.12)" },
-};
-
-export const ACCENT_ORDER: AccentColor[] = ["blue", "green", "orange", "red", "purple"];
 
 /** 界面全局缩放（百分比），适用于 Tauri WebView（html zoom） */
 export const UI_SCALE = {
@@ -307,12 +335,53 @@ export function clampFileTransferRateLimitBps(value: number): FileTransferRateLi
   return DEFAULT_FILE_TRANSFER_RATE_LIMIT_BPS;
 }
 
+/** 外观配置的可同步子集（跨窗口同步 / handoff / 外观方案共用） */
+export interface AppearancePatch {
+  theme?: Theme;
+  themePackId?: string;
+  accentColor?: AccentColor;
+  customAccentHex?: string;
+  locale?: Locale;
+  uiScale?: number;
+  uiDensity?: UiDensity;
+  densityScale?: number;
+  densityRegions?: DensityRegions;
+  sidebarPosition?: SidebarPosition;
+  uiFontFamily?: string;
+  uiFontSize?: number;
+  monoFontFamily?: string;
+  readingFontFamily?: string;
+  dataGridFontFamily?: string;
+  terminalFontMode?: "custom" | "mono";
+  codeFontMode?: "custom" | "mono";
+  windowMaterial?: WindowMaterial;
+  windowMaterialOpacity?: number;
+  windowMaterialLayerFloors?: WindowMaterialLayerFloorsOverride;
+  motionLevel?: MotionLevel;
+}
+
 interface SettingsState {
   locale: Locale;
   uiDensity: UiDensity;
+  /** 细粒度密度主系数（0.80–1.20）与四区域系数（0.85–1.15） */
+  densityScale: number;
+  densityRegions: DensityRegions;
+  sidebarPosition: SidebarPosition;
   uiScale: number;
   theme: Theme;
   accentColor: AccentColor;
+  customAccentHex: string;
+  uiFontFamily: string;
+  uiFontSize: number;
+  monoFontFamily: string;
+  readingFontFamily: string;
+  dataGridFontFamily: string;
+  terminalFontMode: "custom" | "mono";
+  codeFontMode: "custom" | "mono";
+  windowMaterial: WindowMaterial;
+  windowMaterialOpacity: number;
+  windowMaterialLayerFloors: WindowMaterialLayerFloorsOverride;
+  motionLevel: MotionLevel;
   proxy: ProxyConfig;
   aiDisplayMode: AiDisplayMode;
   /** 发送给 AI 的数据范围（模块/终端上下文） */
@@ -404,17 +473,40 @@ interface SettingsState {
   setLocale: (locale: Locale) => void;
   setCloseBehavior: (closeBehavior: CloseBehavior) => void;
   setUiDensity: (density: UiDensity) => void;
+  setDensityPreset: (preset: DensityPreset) => void;
+  setDensityScale: (scale: number) => void;
+  setDensityRegion: (region: DensityRegion, value: number) => void;
+  resetDensity: () => void;
+  setSidebarPosition: (position: SidebarPosition) => void;
   setUiScale: (percent: number) => void;
   setTheme: (theme: Theme) => void;
   setThemePackId: (themePackId: string) => void;
-  setAccentColor: (color: AccentColor) => void;
+  setAccentColor: (color: AccentColor, customHex?: string) => void;
+  setCustomAccentHex: (hex: string) => void;
+  setUiFontFamily: (family: string) => void;
+  setUiFontSize: (size: number) => void;
+  setMonoFontFamily: (family: string) => void;
+  setReadingFontFamily: (family: string) => void;
+  setDataGridFontFamily: (family: string) => void;
+  setTerminalFontMode: (mode: "custom" | "mono") => void;
+  setCodeFontMode: (mode: "custom" | "mono") => void;
+  setWindowMaterial: (material: WindowMaterial) => void;
+  setWindowMaterialOpacity: (opacity: number) => void;
+  setWindowMaterialLayerFloor: (
+    material: ActiveWindowMaterial,
+    layer: WindowMaterialLayerKey,
+    value: number,
+  ) => void;
+  resetWindowMaterialLayerFloors: (material: ActiveWindowMaterial) => void;
+  setMotionLevel: (level: MotionLevel) => void;
+  applyAppearancePatch: (patch: Partial<AppearancePatch>) => void;
   setProxy: (proxy: ProxyConfig) => void;
   setAiDisplayMode: (mode: AiDisplayMode) => void;
   setAiDataSharing: (mode: AiDataSharing) => void;
   setAiDockWidth: (width: number) => void;
   setDetailPanelMode: (mode: DetailPanelMode) => void;
   setTerminalSettings: (patch: Partial<Pick<SettingsState,
-    "terminalFontFamily" | "terminalFontSize" | "terminalLineHeight" |
+    "terminalFontFamily" | "terminalFontMode" | "terminalFontSize" | "terminalLineHeight" |
     "terminalCursorStyle" | "terminalCursorBlink" | "terminalScrollback" |
     "terminalGpuAccel" | "terminalCopyOnSelect" | "terminalHistoryPersist" |
     "terminalHistoryMaxBlocks" | "terminalAutoLsAfterCd" | "terminalAutoLsCommand" |
@@ -477,22 +569,12 @@ function applyDocumentLocale(locale: Locale) {
   document.documentElement.lang = locale;
 }
 
-function applyDocumentAccentColor(color: AccentColor) {
-  if (typeof document !== "undefined" && document.documentElement.getAttribute("data-plugin-theme") === "1") {
-    return;
-  }
-  const palette = ACCENT_PRESETS[color];
-  const root = document.documentElement;
-  root.style.setProperty("--accent", palette.accent);
-  root.style.setProperty("--accent-hover", palette.accentHover);
-  root.style.setProperty("--accent-active", palette.accentActive);
-  root.style.setProperty("--accent-soft", palette.accentSoft);
-  // 同步 Tailwind 别名
-  root.style.setProperty("--color-accent", palette.accent);
-  root.style.setProperty("--color-accent-hover", palette.accentHover);
-  root.style.setProperty("--color-accent-active", palette.accentActive);
-  root.style.setProperty("--color-accent-soft", palette.accentSoft);
-  root.setAttribute("data-accent", color);
+function applyDocumentAccentColor(color: AccentColor, customHex?: string) {
+  if (typeof document === "undefined") return;
+  applyAccentVars(document.documentElement, {
+    accentColor: color,
+    customAccentHex: customHex ?? useSettingsStore.getState().customAccentHex,
+  });
 }
 
 function getSystemTheme(): "light" | "dark" {
@@ -503,10 +585,29 @@ function resolveTheme(theme: Theme): "light" | "dark" {
   return theme === "system" ? getSystemTheme() : theme;
 }
 
-function applyDocumentTheme(theme: Theme): "light" | "dark" {
-  const resolved = resolveTheme(theme);
-  document.documentElement.setAttribute("data-theme", resolved);
-  return resolved;
+/** 把当前 store 外观状态完整写入文档（属性 + CSS 变量）。 */
+export function applyCurrentAppearance(): void {
+  const state = useSettingsStore.getState();
+  const applyState: AppearanceApplyState = {
+    theme: state.theme,
+    resolved: state.resolved,
+    accentColor: state.accentColor,
+    customAccentHex: state.customAccentHex,
+    uiDensity: state.uiDensity,
+    densityScale: state.densityScale,
+    densityRegions: state.densityRegions,
+    sidebarPosition: state.sidebarPosition,
+    motionLevel: state.motionLevel,
+    uiFontFamily: state.uiFontFamily,
+    uiFontSize: state.uiFontSize,
+    monoFontFamily: state.monoFontFamily,
+    readingFontFamily: state.readingFontFamily,
+    dataGridFontFamily: state.dataGridFontFamily,
+    windowMaterial: state.windowMaterial,
+    windowMaterialOpacity: state.windowMaterialOpacity,
+    windowMaterialLayerFloors: state.windowMaterialLayerFloors,
+  };
+  applyAppearanceToDocument(applyState);
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -514,10 +615,25 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       locale: "zh-CN",
       uiDensity: "standard",
+      densityScale: 1,
+      densityRegions: { ...DEFAULT_DENSITY_REGIONS },
+      sidebarPosition: "left",
       uiScale: UI_SCALE.default,
       theme: "system",
       themePackId: "omni.theme.default",
       accentColor: "blue",
+      customAccentHex: "#007aff",
+      uiFontFamily: "",
+      uiFontSize: 13,
+      monoFontFamily: "",
+      readingFontFamily: "",
+      dataGridFontFamily: "",
+      terminalFontMode: "custom",
+      codeFontMode: "custom",
+      windowMaterial: "none",
+      windowMaterialOpacity: 80,
+      windowMaterialLayerFloors: {},
+      motionLevel: "full",
       proxy: { ...DEFAULT_PROXY },
       aiDisplayMode: isOmnipanelWebBuild() ? "dockview" : "subwindow",
       aiDataSharing: "minimal",
@@ -580,20 +696,239 @@ export const useSettingsStore = create<SettingsState>()(
         set({ locale });
       },
       setCloseBehavior: (closeBehavior) => set({ closeBehavior: normalizeCloseBehavior(closeBehavior) }),
-      setUiDensity: (uiDensity) => set({ uiDensity }),
+      setUiDensity: (uiDensity) => {
+        if (uiDensity !== "custom") {
+          const def = DENSITY_PRESETS[uiDensity];
+          set({ uiDensity, densityScale: def.scale, densityRegions: { ...def.regions } });
+        } else {
+          set({ uiDensity });
+        }
+        applyCurrentAppearance();
+      },
+      setDensityPreset: (preset) => {
+        const def = DENSITY_PRESETS[preset];
+        set({ uiDensity: preset, densityScale: def.scale, densityRegions: { ...def.regions } });
+        applyCurrentAppearance();
+      },
+      setDensityScale: (scale) => {
+        const densityScale = clampDensityScale(scale);
+        set((state) => ({
+          densityScale,
+          uiDensity: matchDensityPreset(densityScale, state.densityRegions),
+        }));
+        applyCurrentAppearance();
+      },
+      setDensityRegion: (region, value) => {
+        set((state) => {
+          const densityRegions = normalizeDensityRegions({
+            ...state.densityRegions,
+            [region]: value,
+          });
+          return {
+            densityRegions,
+            uiDensity: matchDensityPreset(state.densityScale, densityRegions),
+          };
+        });
+        applyCurrentAppearance();
+      },
+      resetDensity: () => {
+        const def = DENSITY_PRESETS.standard;
+        set({ uiDensity: "standard", densityScale: def.scale, densityRegions: { ...def.regions } });
+        applyCurrentAppearance();
+      },
+      setSidebarPosition: (position) => {
+        set({ sidebarPosition: isSidebarPosition(position) ? position : "left" });
+        applyCurrentAppearance();
+      },
       setUiScale: (percent) => {
         const uiScale = clampUiScale(percent);
         applyDocumentUiScale(uiScale);
         set({ uiScale });
       },
       setTheme: (theme) => {
-        const resolved = applyDocumentTheme(theme);
+        const resolved = resolveTheme(theme);
         set({ theme, resolved });
+        applyCurrentAppearance();
       },
       setThemePackId: (themePackId) => set({ themePackId }),
-      setAccentColor: (accentColor) => {
-        applyDocumentAccentColor(accentColor);
-        set({ accentColor });
+      setAccentColor: (accentColor, customHex) => {
+        const nextColor = isAccentColor(accentColor) ? accentColor : "blue";
+        const normalizedHex = customHex !== undefined ? normalizeHexColor(customHex) : null;
+        set((state) => ({
+          accentColor: nextColor,
+          customAccentHex: normalizedHex ?? state.customAccentHex,
+        }));
+        applyCurrentAppearance();
+      },
+      setCustomAccentHex: (hex) => {
+        const normalized = normalizeHexColor(hex);
+        if (!normalized) return;
+        set({ customAccentHex: normalized, accentColor: "custom" });
+        applyCurrentAppearance();
+      },
+      setUiFontFamily: (family) => {
+        set({ uiFontFamily: family.trim() });
+        applyCurrentAppearance();
+      },
+      setUiFontSize: (size) => {
+        set({ uiFontSize: clampUiFontSize(size) });
+        applyCurrentAppearance();
+      },
+      setMonoFontFamily: (family) => {
+        set({ monoFontFamily: family.trim() });
+        applyCurrentAppearance();
+      },
+      setReadingFontFamily: (family) => {
+        set({ readingFontFamily: family.trim() });
+        applyCurrentAppearance();
+      },
+      setDataGridFontFamily: (family) => {
+        set({ dataGridFontFamily: family.trim() });
+        applyCurrentAppearance();
+      },
+      setTerminalFontMode: (mode) => {
+        set({ terminalFontMode: mode === "mono" ? "mono" : "custom" });
+        applyCurrentAppearance();
+      },
+      setCodeFontMode: (mode) => {
+        set({ codeFontMode: mode === "mono" ? "mono" : "custom" });
+        applyCurrentAppearance();
+      },
+      setWindowMaterial: (material) => {
+        if (!isWindowMaterial(material)) return;
+        set({ windowMaterial: material });
+        applyCurrentAppearance();
+      },
+      setWindowMaterialOpacity: (opacity) => {
+        set({ windowMaterialOpacity: clampWindowMaterialOpacity(opacity) });
+        applyCurrentAppearance();
+      },
+      setWindowMaterialLayerFloor: (material, layer, value) => {
+        if (!isActiveWindowMaterial(material) || !isWindowMaterialLayerKey(layer)) return;
+        set((state) => {
+          const current = resolveWindowMaterialLayerFloors(
+            material,
+            state.windowMaterialLayerFloors[material],
+          );
+          const next = {
+            ...current,
+            [layer]: clampWindowMaterialLayerFloor(layer, value),
+          };
+          return {
+            windowMaterialLayerFloors: {
+              ...state.windowMaterialLayerFloors,
+              [material]: next,
+            },
+          };
+        });
+        applyCurrentAppearance();
+      },
+      resetWindowMaterialLayerFloors: (material) => {
+        if (!isActiveWindowMaterial(material)) return;
+        set((state) => {
+          if (state.windowMaterialLayerFloors[material] === undefined) return state;
+          const next = { ...state.windowMaterialLayerFloors };
+          delete next[material];
+          return { windowMaterialLayerFloors: next };
+        });
+        applyCurrentAppearance();
+      },
+      setMotionLevel: (level) => {
+        if (!isMotionLevel(level)) return;
+        set({ motionLevel: level });
+        applyCurrentAppearance();
+      },
+      applyAppearancePatch: (patch) => {
+        set((state) => {
+          const theme: Theme =
+            patch.theme === "system" || patch.theme === "light" || patch.theme === "dark"
+              ? patch.theme
+              : state.theme;
+          const accentColor =
+            patch.accentColor !== undefined && isAccentColor(patch.accentColor)
+              ? patch.accentColor
+              : state.accentColor;
+          const customHex =
+            patch.customAccentHex !== undefined
+              ? normalizeHexColor(patch.customAccentHex)
+              : null;
+          const locale: Locale =
+            patch.locale === "zh-CN" || patch.locale === "en-US" ? patch.locale : state.locale;
+          const uiScale = patch.uiScale !== undefined ? clampUiScale(patch.uiScale) : state.uiScale;
+          const densityScale =
+            patch.densityScale !== undefined ? clampDensityScale(patch.densityScale) : state.densityScale;
+          const densityRegions =
+            patch.densityRegions !== undefined
+              ? normalizeDensityRegions(patch.densityRegions)
+              : state.densityRegions;
+          let uiDensity: UiDensity =
+            patch.uiDensity !== undefined && isUiDensity(patch.uiDensity)
+              ? patch.uiDensity
+              : state.uiDensity;
+          if (
+            patch.uiDensity === undefined &&
+            (patch.densityScale !== undefined || patch.densityRegions !== undefined)
+          ) {
+            uiDensity = matchDensityPreset(densityScale, densityRegions);
+          }
+          const next: Partial<SettingsState> = {
+            theme,
+            resolved: resolveTheme(theme),
+            themePackId: patch.themePackId !== undefined ? patch.themePackId : state.themePackId,
+            accentColor,
+            customAccentHex: customHex ?? state.customAccentHex,
+            locale,
+            uiScale,
+            uiDensity,
+            densityScale,
+            densityRegions,
+            sidebarPosition:
+              patch.sidebarPosition !== undefined && isSidebarPosition(patch.sidebarPosition)
+                ? patch.sidebarPosition
+                : state.sidebarPosition,
+            uiFontFamily:
+              patch.uiFontFamily !== undefined ? patch.uiFontFamily.trim() : state.uiFontFamily,
+            uiFontSize: patch.uiFontSize !== undefined ? clampUiFontSize(patch.uiFontSize) : state.uiFontSize,
+            monoFontFamily:
+              patch.monoFontFamily !== undefined ? patch.monoFontFamily.trim() : state.monoFontFamily,
+            readingFontFamily:
+              patch.readingFontFamily !== undefined
+                ? patch.readingFontFamily.trim()
+                : state.readingFontFamily,
+            dataGridFontFamily:
+              patch.dataGridFontFamily !== undefined
+                ? patch.dataGridFontFamily.trim()
+                : state.dataGridFontFamily,
+            terminalFontMode:
+              patch.terminalFontMode === "mono" || patch.terminalFontMode === "custom"
+                ? patch.terminalFontMode
+                : state.terminalFontMode,
+            codeFontMode:
+              patch.codeFontMode === "mono" || patch.codeFontMode === "custom"
+                ? patch.codeFontMode
+                : state.codeFontMode,
+            windowMaterial:
+              patch.windowMaterial !== undefined && isWindowMaterial(patch.windowMaterial)
+                ? patch.windowMaterial
+                : state.windowMaterial,
+            windowMaterialOpacity:
+              patch.windowMaterialOpacity !== undefined
+                ? clampWindowMaterialOpacity(patch.windowMaterialOpacity)
+                : state.windowMaterialOpacity,
+            windowMaterialLayerFloors:
+              patch.windowMaterialLayerFloors !== undefined
+                ? sanitizeWindowMaterialLayerFloors(patch.windowMaterialLayerFloors)
+                : state.windowMaterialLayerFloors,
+            motionLevel:
+              patch.motionLevel !== undefined && isMotionLevel(patch.motionLevel)
+                ? patch.motionLevel
+                : state.motionLevel,
+          };
+          if (locale !== state.locale) applyDocumentLocale(locale);
+          if (uiScale !== state.uiScale) applyDocumentUiScale(uiScale);
+          return next;
+        });
+        applyCurrentAppearance();
       },
       setProxy: (proxy) => set({ proxy }),
       setAiDisplayMode: (aiDisplayMode) => set({ aiDisplayMode }),
@@ -741,7 +1076,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "omnipanel-settings",
-      version: 2,
+      version: 4,
       migrate: (persistedState, version) => {
         const state = { ...(persistedState as Record<string, unknown>) };
         const migrated = migrateLegacyEmbeddingSettings(state);
@@ -759,16 +1094,84 @@ export const useSettingsStore = create<SettingsState>()(
         if (version < 2 && state.aiDockWidth === 480) {
           state.aiDockWidth = AI_DOCK_WIDTH_DEFAULT;
         }
+        // v2 → v3：外观配置扩展（细粒度密度 / 字体 / 材质 / 侧栏 / 动效）
+        if (version < 3) {
+          const legacyDensity = state.uiDensity;
+          const preset =
+            legacyDensity === "compact" || legacyDensity === "comfortable"
+              ? DENSITY_PRESETS[legacyDensity]
+              : DENSITY_PRESETS.standard;
+          state.uiDensity =
+            legacyDensity === "compact" ||
+            legacyDensity === "comfortable" ||
+            legacyDensity === "custom"
+              ? legacyDensity
+              : "standard";
+          if (state.densityScale === undefined) state.densityScale = preset.scale;
+          if (state.densityRegions === undefined) {
+            state.densityRegions = { ...(legacyDensity === "custom" ? DEFAULT_DENSITY_REGIONS : preset.regions) };
+          }
+          if (state.sidebarPosition === undefined) state.sidebarPosition = "left";
+          if (state.uiFontFamily === undefined) state.uiFontFamily = "";
+          if (state.uiFontSize === undefined) state.uiFontSize = 13;
+          if (state.monoFontFamily === undefined) state.monoFontFamily = "";
+          if (state.readingFontFamily === undefined) state.readingFontFamily = "";
+          if (state.dataGridFontFamily === undefined) state.dataGridFontFamily = "";
+          if (state.customAccentHex === undefined) state.customAccentHex = "#007aff";
+          if (state.terminalFontMode === undefined) state.terminalFontMode = "custom";
+          if (state.codeFontMode === undefined) state.codeFontMode = "custom";
+          if (state.windowMaterial === undefined) state.windowMaterial = "none";
+          if (state.windowMaterialOpacity === undefined) state.windowMaterialOpacity = 80;
+          if (state.windowMaterialLayerFloors === undefined) state.windowMaterialLayerFloors = {};
+          if (state.motionLevel === undefined) {
+            state.motionLevel = state.reduceMotion === true ? "reduced" : "full";
+          }
+          delete state.reduceMotion;
+        }
+        state.densityScale = clampDensityScale(state.densityScale ?? 1);
+        state.densityRegions = normalizeDensityRegions(
+          state.densityRegions ?? DEFAULT_DENSITY_REGIONS,
+        );
+        state.windowMaterialLayerFloors = sanitizeWindowMaterialLayerFloors(
+          state.windowMaterialLayerFloors,
+        );
+        const resolvedDensity: UiDensity = isUiDensity(state.uiDensity)
+          ? state.uiDensity
+          : "standard";
+        state.uiDensity = resolvedDensity;
+        if (resolvedDensity !== "custom") {
+          // 预设名与系数保持一致，避免历史脏数据
+          const preset = DENSITY_PRESETS[resolvedDensity];
+          if (version < 3) {
+            state.densityScale = preset.scale;
+            state.densityRegions = { ...preset.regions };
+          }
+        }
         return state;
       },
       // resolved 为派生态（依赖系统主题），不持久化
       partialize: (state) => ({
         locale: state.locale,
         uiDensity: state.uiDensity,
+        densityScale: state.densityScale,
+        densityRegions: state.densityRegions,
+        sidebarPosition: state.sidebarPosition,
         uiScale: state.uiScale,
         theme: state.theme,
         themePackId: state.themePackId,
         accentColor: state.accentColor,
+        customAccentHex: state.customAccentHex,
+        uiFontFamily: state.uiFontFamily,
+        uiFontSize: state.uiFontSize,
+        monoFontFamily: state.monoFontFamily,
+        readingFontFamily: state.readingFontFamily,
+        dataGridFontFamily: state.dataGridFontFamily,
+        terminalFontMode: state.terminalFontMode,
+        codeFontMode: state.codeFontMode,
+        windowMaterial: state.windowMaterial,
+        windowMaterialOpacity: state.windowMaterialOpacity,
+        windowMaterialLayerFloors: state.windowMaterialLayerFloors,
+        motionLevel: state.motionLevel,
         proxy: state.proxy,
         aiDisplayMode: state.aiDisplayMode,
         aiDataSharing: state.aiDataSharing,
@@ -828,14 +1231,38 @@ export const useSettingsStore = create<SettingsState>()(
       onRehydrateStorage: () => (state) => {
         applyDocumentLocale(state?.locale ?? "zh-CN");
         applyDocumentUiScale(state?.uiScale ?? UI_SCALE.default);
-        applyDocumentAccentColor(state?.accentColor ?? "blue");
         const tableGridFontSize = clampDatabaseTableGridFontSize(
           state?.databaseTableGridFontSize ?? DEFAULT_DATABASE_TABLE_GRID_FONT_SIZE,
         );
         applyDocumentDatabaseTableGridFontSize(tableGridFontSize);
-        const resolved = applyDocumentTheme(state?.theme ?? "system");
+        const theme: Theme =
+          state?.theme === "light" || state?.theme === "dark" || state?.theme === "system"
+            ? state.theme
+            : "system";
+        const resolved = resolveTheme(theme);
         useSettingsStore.setState({
+          theme,
           resolved,
+          accentColor:
+            state?.accentColor && isAccentColor(state.accentColor) ? state.accentColor : "blue",
+          customAccentHex: normalizeHexColor(state?.customAccentHex) ?? "#007aff",
+          uiDensity: isUiDensity(state?.uiDensity) ? state.uiDensity : "standard",
+          densityScale: clampDensityScale(state?.densityScale ?? 1),
+          densityRegions: normalizeDensityRegions(state?.densityRegions ?? DEFAULT_DENSITY_REGIONS),
+          sidebarPosition: isSidebarPosition(state?.sidebarPosition) ? state.sidebarPosition : "left",
+          uiFontFamily: state?.uiFontFamily ?? "",
+          uiFontSize: clampUiFontSize(state?.uiFontSize ?? 13),
+          monoFontFamily: state?.monoFontFamily ?? "",
+          readingFontFamily: state?.readingFontFamily ?? "",
+          dataGridFontFamily: state?.dataGridFontFamily ?? "",
+          terminalFontMode: state?.terminalFontMode === "mono" ? "mono" : "custom",
+          codeFontMode: state?.codeFontMode === "mono" ? "mono" : "custom",
+          windowMaterial: isWindowMaterial(state?.windowMaterial) ? state.windowMaterial : "none",
+          windowMaterialOpacity: clampWindowMaterialOpacity(state?.windowMaterialOpacity ?? 80),
+          windowMaterialLayerFloors: sanitizeWindowMaterialLayerFloors(
+            state?.windowMaterialLayerFloors,
+          ),
+          motionLevel: isMotionLevel(state?.motionLevel) ? state.motionLevel : "full",
           databaseQueryPageSize:
             state?.databaseQueryPageSize ?? DEFAULT_DATABASE_QUERY_PAGE_SIZE,
           databaseTableDetailPosition: normalizeDatabaseTableDetailPosition(
@@ -873,6 +1300,7 @@ export const useSettingsStore = create<SettingsState>()(
             state?.aiRecentModelSelectionIds,
           ),
         });
+        applyCurrentAppearance();
       },
     }
   )
@@ -880,23 +1308,24 @@ export const useSettingsStore = create<SettingsState>()(
 
 applyDocumentLocale(useSettingsStore.getState().locale);
 applyDocumentUiScale(useSettingsStore.getState().uiScale);
-applyDocumentAccentColor(useSettingsStore.getState().accentColor);
 applyDocumentDatabaseTableGridFontSize(useSettingsStore.getState().databaseTableGridFontSize);
+applyCurrentAppearance();
 
 /** 主题插件卸下后，把设置里的强调色写回 :root。 */
 export function reapplyDocumentAccentColor(): void {
-  applyDocumentAccentColor(useSettingsStore.getState().accentColor);
+  const state = useSettingsStore.getState();
+  applyDocumentAccentColor(state.accentColor, state.customAccentHex);
 }
 
-/** 应用启动时调用：应用当前语言与主题，并监听系统主题变化。 */
+/** 应用启动时调用：应用当前语言、主题、字体、密度等外观配置，并监听系统主题变化。 */
 export function initSettings() {
   const state = useSettingsStore.getState();
   applyDocumentLocale(state.locale);
   applyDocumentUiScale(state.uiScale);
-  applyDocumentAccentColor(state.accentColor);
   applyDocumentDatabaseTableGridFontSize(state.databaseTableGridFontSize);
-  const resolved = applyDocumentTheme(state.theme);
+  const resolved = resolveTheme(state.theme);
   useSettingsStore.setState({ resolved });
+  applyCurrentAppearance();
 
   // 同步持久化的 tmux 模式偏好到后端（后端为内存态，需每次启动同步）
   void import("../ipc/bindings").then(({ commands }) => {
@@ -906,9 +1335,15 @@ export function initSettings() {
     commands.presenceSetOsEnabled(state.osPresenceEnabled !== false).catch(() => {});
   });
 
+  // 窗口材质运行时（能力探测 + 应用/降级）；动态导入避免循环依赖
+  void import("../lib/appearanceRuntime").then(({ initAppearanceRuntime }) => {
+    initAppearanceRuntime();
+  });
+
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (useSettingsStore.getState().theme === "system") {
-      useSettingsStore.setState({ resolved: applyDocumentTheme("system") });
+      useSettingsStore.setState({ resolved: resolveTheme("system") });
+      applyCurrentAppearance();
     }
   });
 }

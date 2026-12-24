@@ -46,12 +46,32 @@ function extrasFor(resolved: "light" | "dark"): Partial<ITheme> {
       };
 }
 
+/** 窗口材质开启时，终端内容区使用与外壳一致的实色阅读底。 */
+function isMaterialSurfaceActive(): boolean {
+  return useSettingsStore.getState().windowMaterial !== "none";
+}
+
+/** 读取实色 CSS 变量（材质模式下 --bg 等是 color-mix(...)，不能直接交给 xterm）。 */
+function readSolidToken(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || null;
+}
+
 /**
  * 根据应用 resolved 主题返回对应的终端主题（来自已应用的 theme 插件 tokens）。
+ *
+ * 注意：这里始终返回不透明背景，并配合 xterm 的 allowTransparency: false。
+ * 透明画布（WebGL + alpha）下 xterm 的字形抗锯齿会被二次衰减，文字发虚发细；
+ * 终端作为内容阅读区采用实色底，材质通透感留给顶栏/侧栏/状态栏等 chrome。
  */
 export function getTerminalTheme(resolved: "light" | "dark"): ITheme {
   const palette = getAppliedPluginTheme().terminal[resolved];
-  return paletteToTheme(palette, extrasFor(resolved));
+  const theme = paletteToTheme(palette, extrasFor(resolved));
+  if (isMaterialSurfaceActive()) {
+    theme.background = readSolidToken("--bg-solid") ?? palette.background;
+  }
+  return theme;
 }
 
 /** 以 document data-theme 为准（避免 persist 水合前 store.resolved 过期） */
@@ -88,7 +108,7 @@ export function subscribeTerminalPalette(
   onChange: (resolved: "light" | "dark") => void,
 ): () => void {
   const unsubSettings = useSettingsStore.subscribe((state, prev) => {
-    if (state.resolved !== prev.resolved) {
+    if (state.resolved !== prev.resolved || state.windowMaterial !== prev.windowMaterial) {
       onChange(state.resolved === "light" ? "light" : "dark");
     }
   });

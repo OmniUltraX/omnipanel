@@ -1,11 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/dev/crates/tauri-cli/schema.json",
   "productName": "OmniPanel",
-  "version": "0.8.72",
+  "version": "0.8.73",
   "identifier": "com.omnipanel.app",
   "build": {
     "frontendDist": "../frontend/dist",
-    "devUrl": "http://127.0.0.1:5174",
+    "devUrl": "http://127.0.0.1:5175",
     "beforeDevCommand": "npm --prefix frontend run dev",
     "beforeBuildCommand": "npm --prefix frontend run build:ci"
   },
@@ -22,11 +22,11 @@
         "create": false,
         "visible": false,
         "decorations": false,
-        "transparent": false,
+        "transparent": true,
         "resizable": true,
         "dragDropEnabled": false,
         "generalAutofillEnabled": false,
-        "backgroundColor": [26, 23, 23, 255]
+        "backgroundColor": [0, 0, 0, 0]
       }
     ],
     "security": {

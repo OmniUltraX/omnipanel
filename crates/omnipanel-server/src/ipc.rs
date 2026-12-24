@@ -2477,7 +2477,7 @@ pub async fn dispatch(
             let id = get_str(&args, "id").unwrap_or_default();
             let path = get_str(&args, "path").unwrap_or_default();
             let data = match args.get("data").and_then(|v| v.as_str()).map(|s| {
-                use base64::{Engine as _, engine::general_purpose::STANDARD};
+                use base64::{engine::general_purpose::STANDARD, Engine as _};
                 STANDARD.decode(s).map_err(|e| e.to_string())
             }) {
                 Some(Ok(b)) => b,
@@ -3985,6 +3985,14 @@ pub async fn dispatch(
         "list_system_fonts" => {
             let monospace_only = args.get("monospaceOnly").and_then(|v| v.as_bool());
             respond_omni(crate::system_cmds::list_system_fonts(monospace_only).await)
+        }
+        "appearance_window_capabilities" => {
+            respond_omni(crate::system_cmds::appearance_window_capabilities().await)
+        }
+        "appearance_apply_window_material" => {
+            let material = get_str(&args, "material").unwrap_or_default();
+            let dark = args.get("dark").and_then(|v| v.as_bool()).unwrap_or(true);
+            respond_omni(crate::system_cmds::appearance_apply_window_material(material, dark).await)
         }
         "ai_services_probe" => {
             let enabled = args

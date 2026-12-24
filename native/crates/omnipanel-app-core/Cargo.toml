@@ -1,0 +1,32 @@
+[package]
+name = "omnipanel-app-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "In-process facade for the OmniPanel native (GPUI) client; uses the shared crates/* domain kernel."
+
+[dependencies]
+regex = "1"
+omnipanel-error = { path = "../../../crates/omnipanel-error" }
+omnipanel-db = { path = "../../../crates/omnipanel-db", default-features = false, features = ["sqlite"] }
+omnipanel-ai = { path = "../../../crates/omnipanel-ai" }
+omnipanel-ssh = { path = "../../../crates/omnipanel-ssh" }
+anyhow.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+russh.workspace = true
+portable-pty.workspace = true
+rusqlite = { version = "0.32", features = ["bundled", "functions", "hooks"] }
+alacritty_terminal = "0.26.0"
+rand_core = { version = "0.6", features = ["getrandom"] }
+libc = "0.2"
+reqwest.workspace = true
+futures-util = "0.3"
+bytes = "1"
+
+[dev-dependencies]
+tempfile = "3"

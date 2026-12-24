@@ -15,10 +15,6 @@ import {
   useSettingsStore,
   LOCALE_OPTIONS,
   CLOSE_BEHAVIOR_OPTIONS,
-  UI_SCALE,
-  ACCENT_PRESETS,
-  ACCENT_ORDER,
-  clampUiScale,
   KNOWLEDGE_CHUNK_SIZE,
   KNOWLEDGE_CHUNK_OVERLAP,
   clampKnowledgeChunkSize,
@@ -39,7 +35,6 @@ import {
   type CloseBehavior,
   type ProxyProtocol,
   type AiDisplayMode,
-  type DetailPanelMode,
   type TerminalDefaultInputMode,
   type TerminalTmuxMode,
 } from "../../stores/settingsStore";
@@ -61,6 +56,7 @@ import { SyncDeviceResetSection } from "../../components/settings/SyncDeviceRese
 import { SyncTeamKeySection } from "../../components/settings/SyncTeamKeySection";
 import { ModulesSettingsSection } from "../../components/settings/ModulesSettingsSection";
 import { PluginsSettingsSection } from "../../components/settings/PluginsSettingsSection";
+import { AppearanceSection } from "./appearance/AppearanceSection";
 import { AiScenarioSection } from "../../components/settings/AiScenarioSection";
 import { AiProvidersSection } from "../../components/settings/AgentSourcesSection";
 import { LocalModelsSection } from "../../components/settings/LocalModelsSection";
@@ -84,6 +80,7 @@ import type { FileIndexStorageInfo, UpdateInfo } from "../../ipc/bindings";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { formatFileSize } from "../files/utils";
 import { ALL_AGENT_IDS, type AgentId } from "../../lib/ai/agents";
+import { resolveCodeFontStack, resolveTerminalFontStack } from "../../lib/appearanceFonts";
 
 type Section =
   | "general"
@@ -363,79 +360,6 @@ function SettingSelect({
   );
 }
 
-function UiScaleControl({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (percent: number) => void;
-}) {
-  const { t } = useI18n();
-  const atMin = value <= UI_SCALE.min;
-  const atMax = value >= UI_SCALE.max;
-
-  const stepBy = (delta: number) => onChange(clampUiScale(value + delta));
-
-  return (
-    <div className="setting-control setting-scale">
-      <div className="setting-scale__group" role="group" aria-label={t("settings.uiScale.label")}>
-        <button
-          type="button"
-          className="setting-scale__step"
-          disabled={atMin}
-          onClick={() => stepBy(-UI_SCALE.step)}
-          aria-label={t("settings.uiScale.decrease")}
-        >
-          −
-        </button>
-        <div className="setting-scale__field">
-          <input
-            type="number"
-            className="setting-scale__input"
-            min={UI_SCALE.min}
-            max={UI_SCALE.max}
-            step={UI_SCALE.step}
-            value={value}
-            onChange={(e) => {
-              const v = e.target.valueAsNumber;
-              if (Number.isFinite(v)) onChange(v);
-            }}
-            onBlur={(e) => {
-              const v = e.target.valueAsNumber;
-              if (Number.isFinite(v)) onChange(v);
-              else onChange(value);
-            }}
-            aria-label={t("settings.uiScale.value", { percent: value })}
-          />
-          <span className="setting-scale__suffix" aria-hidden>
-            %
-          </span>
-        </div>
-        <button
-          type="button"
-          className="setting-scale__step"
-          disabled={atMax}
-          onClick={() => stepBy(UI_SCALE.step)}
-          aria-label={t("settings.uiScale.increase")}
-        >
-          +
-        </button>
-      </div>
-      {value !== UI_SCALE.default && (
-        <>
-          <span className="setting-scale__sep" aria-hidden />
-          <button
-            type="button"
-            className="setting-scale__reset"
-            onClick={() => onChange(UI_SCALE.default)}
-          >
-            {t("settings.uiScale.reset")}
-          </button>
-        </>
-      )}
-    </div>
-  );
-}
 
 function KeybindingsSection() {
   const { t } = useI18n();
@@ -893,7 +817,7 @@ function AiSection() {
 
 export function SettingsPanel() {
   const { t } = useI18n();
-  const [activeSection, setActiveSection] = useState<Section>("general");
+  const [activeSection, setActiveSection] = useState<Section>("appearance");
   const [openGroups, setOpenGroups] = useState<Record<NavGroupId, boolean>>(() => ({
     general: true,
     ai: true,
@@ -921,8 +845,6 @@ export function SettingsPanel() {
   const setLocale = useSettingsStore((s) => s.setLocale);
   const closeBehavior = useSettingsStore((s) => s.closeBehavior);
   const setCloseBehavior = useSettingsStore((s) => s.setCloseBehavior);
-  const uiScale = useSettingsStore((s) => s.uiScale);
-  const setUiScale = useSettingsStore((s) => s.setUiScale);
   const [launchOnStartup, setLaunchOnStartup] = useState(false);
   const [restoreSession, setRestoreSession] = useState(true);
   const [checkUpdates, setCheckUpdates] = useState(true);
@@ -931,11 +853,6 @@ export function SettingsPanel() {
   // Proxy settings state
   const proxy = useSettingsStore((s) => s.proxy);
   const setProxy = useSettingsStore((s) => s.setProxy);
-
-  // Appearance settings state
-  const { theme, setTheme, accentColor, setAccentColor, detailPanelMode, setDetailPanelMode } = useSettingsStore();
-  const [uiDensity, setUiDensity] = useState("标准");
-  const [sidebarPos, setSidebarPos] = useState("左侧");
 
   // AI settings are managed by the new AiSection component.
 
@@ -975,6 +892,7 @@ export function SettingsPanel() {
 
   // Terminal settings from store
   const terminalFontFamily = useSettingsStore((s) => s.terminalFontFamily);
+  const terminalFontMode = useSettingsStore((s) => s.terminalFontMode);
   const terminalFontSize = useSettingsStore((s) => s.terminalFontSize);
   const terminalLineHeight = useSettingsStore((s) => s.terminalLineHeight);
   const terminalCursorStyle = useSettingsStore((s) => s.terminalCursorStyle);
@@ -1007,6 +925,8 @@ export function SettingsPanel() {
   );
   const databaseTableGridFontSize = useSettingsStore((s) => s.databaseTableGridFontSize);
   const sqlEditorFontFamily = useSettingsStore((s) => s.sqlEditorFontFamily);
+  const codeFontMode = useSettingsStore((s) => s.codeFontMode);
+  const monoFontFamily = useSettingsStore((s) => s.monoFontFamily);
   const sqlEditorFontSize = useSettingsStore((s) => s.sqlEditorFontSize);
   const sqlEditorLineHeight = useSettingsStore((s) => s.sqlEditorLineHeight);
   const sqlKeywordCase = useSettingsStore((s) => s.sqlKeywordCase);
@@ -1366,13 +1286,6 @@ export function SettingsPanel() {
               </div>
               <div className="setting-row">
                 <div className="setting-label">
-                  <h4>{t("settings.uiScale.label")}</h4>
-                  <p>{t("settings.uiScale.desc")}</p>
-                </div>
-                <UiScaleControl value={uiScale} onChange={setUiScale} />
-              </div>
-              <div className="setting-row">
-                <div className="setting-label">
                   <h4>开机启动</h4>
                   <p>系统启动后自动打开 OmniPanel</p>
                 </div>
@@ -1578,83 +1491,7 @@ export function SettingsPanel() {
         {/* Appearance */}
         {activeSection === "appearance" && (
           <div className="settings-panel active">
-            <div className="settings-section">
-              <h2>外观</h2>
-              <p className="section-desc">主题、字体和界面密度设置</p>
-              <div className="setting-row">
-                <div className="setting-label">
-                  <h4>主题</h4>
-                  <p>应用配色方案</p>
-                </div>
-                <Select
-                  className="setting-select"
-                  size="sm"
-                  value={theme}
-                  onChange={(v) => setTheme(v as "system" | "light" | "dark")}
-                  searchable={false}
-                  options={[
-                    { value: "system", label: "跟随系统" },
-                    { value: "light", label: "浅色" },
-                    { value: "dark", label: "深色" },
-                  ]}
-                />
-              </div>
-              <div className="setting-row">
-                <div className="setting-label">
-                  <h4>强调色</h4>
-                  <p>用于高亮和主要操作的颜色</p>
-                </div>
-                <div className="accent-picker">
-                  {ACCENT_ORDER.map((id) => {
-                    const palette = ACCENT_PRESETS[id];
-                    const selected = accentColor === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        className={`accent-swatch${selected ? " selected" : ""}`}
-                        style={{ background: palette.swatch }}
-                        title={t(`settings.appearance.accent.${id}`)}
-                        aria-label={t(`settings.appearance.accent.${id}`)}
-                        aria-pressed={selected}
-                        onClick={() => setAccentColor(id)}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="setting-row">
-                <div className="setting-label">
-                  <h4>{t("settings.detailPanel.label")}</h4>
-                  <p>{t("settings.detailPanel.desc")}</p>
-                </div>
-                <Select
-                  className="setting-select"
-                  size="sm"
-                  value={detailPanelMode}
-                  onChange={(v) => setDetailPanelMode(v as DetailPanelMode)}
-                  searchable={false}
-                  options={[
-                    { value: "drawer", label: t("settings.detailPanel.drawer") },
-                    { value: "floating", label: t("settings.detailPanel.floating") },
-                  ]}
-                />
-              </div>
-              <div className="setting-row">
-                <div className="setting-label">
-                  <h4>界面密度</h4>
-                  <p>控制间距和元素尺寸</p>
-                </div>
-                <SettingSelect value={uiDensity} onChange={setUiDensity} options={["紧凑", "标准", "舒适"]} />
-              </div>
-              <div className="setting-row">
-                <div className="setting-label">
-                  <h4>侧栏位置</h4>
-                  <p>显示在窗口左侧或右侧</p>
-                </div>
-                <SettingSelect value={sidebarPos} onChange={setSidebarPos} options={["左侧", "右侧"]} />
-              </div>
-            </div>
+            <AppearanceSection />
           </div>
         )}
 
@@ -1778,7 +1615,7 @@ export function SettingsPanel() {
                 <div
                   className="terminal-preview-body"
                   style={{
-                    fontFamily: `"${terminalFontFamily}", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace`,
+                    fontFamily: resolveTerminalFontStack({ terminalFontMode, terminalFontFamily, monoFontFamily }),
                     fontSize: `${terminalFontSize}px`,
                     lineHeight: terminalLineHeight,
                   }}
@@ -1821,7 +1658,10 @@ export function SettingsPanel() {
                 </div>
                 <FontFamilySelect
                   value={terminalFontFamily}
-                  onChange={(v) => setTerminalSettings({ terminalFontFamily: v })}
+                  onChange={(v) => {
+                    setTerminalSettings({ terminalFontFamily: v });
+                    useSettingsStore.getState().setTerminalFontMode("custom");
+                  }}
                   monospaceOnly
                   className="setting-select"
                 />
@@ -2084,7 +1924,7 @@ export function SettingsPanel() {
                 <div
                   className="sql-editor-preview__body"
                   style={{
-                    fontFamily: `"${sqlEditorFontFamily}", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace`,
+                    fontFamily: resolveCodeFontStack({ codeFontMode, sqlEditorFontFamily, monoFontFamily }),
                     fontSize: `${sqlEditorFontSize}px`,
                     lineHeight: sqlEditorLineHeight,
                   }}
@@ -2129,7 +1969,10 @@ export function SettingsPanel() {
                 </div>
                 <FontFamilySelect
                   value={sqlEditorFontFamily}
-                  onChange={(v) => setDatabaseSettings({ sqlEditorFontFamily: v })}
+                  onChange={(v) => {
+                    setDatabaseSettings({ sqlEditorFontFamily: v });
+                    useSettingsStore.getState().setCodeFontMode("custom");
+                  }}
                   monospaceOnly
                   className="setting-select"
                 />

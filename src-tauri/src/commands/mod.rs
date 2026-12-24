@@ -7,6 +7,7 @@ pub mod ai_chat;
 pub mod ai_models;
 pub(crate) mod aliyun_oss;
 pub mod app_module;
+pub mod appearance;
 pub mod assistant;
 pub mod assistant_chat;
 pub mod assistant_remote_cmd;

@@ -7,6 +7,7 @@ import { TERMINAL_EVENT, TERMINAL_OUTPUT } from "../../../ipc/events";
 import { unwrapCommand } from "../../../ipc/result";
 import { safeTauriUnlisten } from "../../../lib/safeTauriUnlisten";
 import { useSettingsStore } from "../../../stores/settingsStore";
+import { resolveTerminalFontStack } from "../../../lib/appearanceFonts";
 import { applyTerminalTheme, getTerminalTheme, resolveActiveAppTheme, subscribeTerminalPalette } from "../../../modules/terminal/terminalTheme";
 import { bindPtyFit } from "./ptyFit";
 
@@ -42,7 +43,7 @@ export function useDockerHostShellTerminal(
       cursorBlink: settings.terminalCursorBlink,
       cursorStyle: settings.terminalCursorStyle,
       fontSize: settings.terminalFontSize,
-      fontFamily: `"${settings.terminalFontFamily}", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace`,
+      fontFamily: resolveTerminalFontStack(settings),
       lineHeight: settings.terminalLineHeight,
       theme: getTerminalTheme(resolveActiveAppTheme()),
       scrollback: settings.terminalScrollback,
@@ -144,7 +145,7 @@ export function useLocalDockerShellTerminal(
       cursorBlink: settings.terminalCursorBlink,
       cursorStyle: settings.terminalCursorStyle,
       fontSize: settings.terminalFontSize,
-      fontFamily: `"${settings.terminalFontFamily}", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace`,
+      fontFamily: resolveTerminalFontStack(settings),
       lineHeight: settings.terminalLineHeight,
       theme: getTerminalTheme(resolveActiveAppTheme()),
       scrollback: settings.terminalScrollback,

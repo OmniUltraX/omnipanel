@@ -5,6 +5,7 @@ import { WebLogin, WebSessionLock } from "./components/shell/WebLogin";
 import { createRoot } from "react-dom/client";
 // 壳层 CSS 静态按序引入。模块 CSS 走 preloadModuleStyles，单 chunk 内仍按原顺序，避免 Promise.all 打乱级联。
 import "./styles/global.css";
+import "./styles/appearance.css";
 import "./styles/workbench.css";
 import "./styles/react-json-view-lite.css";
 import "./styles/subwindow.css";

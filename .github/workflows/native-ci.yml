@@ -1,0 +1,61 @@
+name: Native CI
+
+# 下一代 GPUI 原生客户端（native/）的独立校验：只在相关路径变更时触发，
+# 与现役 Tauri 的 pr-check / build 流水线互不阻塞。
+
+on:
+  push:
+    paths:
+      - 'native/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/native-ci.yml'
+  pull_request:
+    paths:
+      - 'native/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/native-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Native check + tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+          shared-key: native-ci
+
+      - name: Type-check native crate + tests
+        run: cargo check --locked -p omnipanel-native --tests
+
+      - name: App core tests (headless)
+        run: cargo test --locked -p omnipanel-app-core
+
+      - name: UI design system tests (headless)
+        run: cargo test --locked -p omnipanel-ui
+
+      - name: Terminal module tests
+        run: cargo test --locked -p omnipanel-mod-terminal
+
+      - name: Shared SSH tests
+        run: cargo test --locked -p omnipanel-ssh
+
+      - name: Native headless UI tests
+        run: cargo test --locked -p omnipanel-native

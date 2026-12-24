@@ -48,7 +48,7 @@ function resolveCellBackground(
     return striped ? theme.rownumStripedBg : theme.rownumBg;
   }
   if (hovered) return theme.surfaceHover;
-  return striped ? theme.surface : theme.bg;
+  return striped ? theme.stripeBg : theme.bg;
 }
 
 function resolveCellFg(theme: GridThemeTokens, model: GridCellDrawModel): string {
@@ -317,6 +317,21 @@ export function drawGridBody({
     }
   }
 
+  // 斑马纹行整行重铺：先清掉底层内容区底色，再单层填入更亮的 stripeBg，
+  // 避免与内容区半透明底色叠加后隔行变实色。
+  if (!isList) {
+    for (let rowIndex = startRow; rowIndex <= endRow; rowIndex += 1) {
+      if (Math.floor(rowIndex / 2) % 2 !== 1) continue;
+      const rowTop = rowOffsets[rowIndex] ?? 0;
+      const rowHeight = snapshot.getRowHeight(rowIndex);
+      const screenY = rowTop - scrollTop;
+      if (screenY + rowHeight <= 0 || screenY >= height) continue;
+      ctx.clearRect(0, screenY, width, rowHeight);
+      ctx.fillStyle = theme.stripeBg;
+      ctx.fillRect(0, screenY, width, rowHeight);
+    }
+  }
+
   const drawColumn = (colIndex: number, pinnedPass: boolean, pinnedScreenX?: number) => {
     const col = snapshot.columns[colIndex];
     // 行号 / 转置字段列强制按固定列绘制，避免 pinned 标记异常时跟着横滚跑掉
@@ -354,8 +369,17 @@ export function drawGridBody({
           col.isRelation,
           col.isRelationDisplay,
         );
-        ctx.fillStyle = bg;
-        ctx.fillRect(screenX, screenY, col.width, rowHeight);
+        // 基础单元格与整块画布/斑马纹行底色相同，已由顶部与斑马纹整行铺底覆盖；
+        // 跳过重复叠加可避免半透明材质下 alpha 相乘变实，保持内容区透明度可控。
+        if (
+          bg !== theme.bg &&
+          bg !== theme.stripeBg &&
+          bg !== theme.rownumBg &&
+          bg !== theme.rownumStripedBg
+        ) {
+          ctx.fillStyle = bg;
+          ctx.fillRect(screenX, screenY, col.width, rowHeight);
+        }
       } else if (model.selected || model.dragSelected) {
         // 列表：仅单元格选区额外高亮（整行背景已画）
         ctx.fillStyle = theme.selectedBg;

@@ -12,11 +12,11 @@
         "create": false,
         "visible": false,
         "decorations": false,
-        "transparent": false,
+        "transparent": true,
         "resizable": true,
         "dragDropEnabled": false,
         "generalAutofillEnabled": false,
-        "backgroundColor": [26, 23, 23, 255],
+        "backgroundColor": [0, 0, 0, 0],
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --ignore-gpu-blocklist"
       }
     ]

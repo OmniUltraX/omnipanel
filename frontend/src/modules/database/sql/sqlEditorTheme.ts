@@ -10,6 +10,7 @@ import {
   DEFAULT_SQL_EDITOR_LINE_HEIGHT,
   useSettingsStore,
 } from "../../../stores/settingsStore";
+import { buildFontStack, MONO_FONT_FALLBACK, resolveCodeFontStack } from "../../../lib/appearanceFonts";
 
 export interface SqlEditorTypography {
   fontFamily: string;
@@ -20,15 +21,18 @@ export interface SqlEditorTypography {
 export function getSqlEditorTypographyFromStore(): SqlEditorTypography {
   const state = useSettingsStore.getState();
   return {
-    fontFamily: state.sqlEditorFontFamily,
+    fontFamily: resolveCodeFontStack(state),
     fontSize: state.sqlEditorFontSize,
     lineHeight: state.sqlEditorLineHeight,
   };
 }
 
 function sqlEditorFontStack(fontFamily: string): string {
-  const primary = fontFamily.trim() || DEFAULT_SQL_EDITOR_FONT_FAMILY;
-  return `"${primary}", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace`;
+  const trimmed = fontFamily.trim();
+  if (!trimmed) return buildFontStack(DEFAULT_SQL_EDITOR_FONT_FAMILY, MONO_FONT_FALLBACK);
+  // 调用方可能传入已解析的完整字体栈（含逗号回退），此时原样使用
+  if (trimmed.includes(",")) return trimmed;
+  return buildFontStack(trimmed, MONO_FONT_FALLBACK);
 }
 
 function typographyContentStyles(typography: SqlEditorTypography) {

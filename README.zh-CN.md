@@ -76,6 +76,7 @@ OmniPanel 通过签名插件体系向第三方开放三级扩展能力：
 
 | 类别 | 说明 |
 |------|------|
+| **外观与窗口材质** | 外观页支持浅色 / 深色 / 跟随系统、强调色、场景字体、80%–120% 密度与区域微调、动效等级；Windows 支持 Mica / Mica Alt / Acrylic / Blur（macOS Vibrancy），外围框架、侧栏、工具栏、内容区与浮层的通透底线可分别配置，文字保持实色清晰 |
 | **插件平台** | .omni-plugin 签名安装；插件中心 + 工作室；官网[插件市场](https://omnipanel.cn/plugins.html)与[开发文档](https://omnipanel.cn/plugins/docs.html)；L1 / L2 / L3 |
 | **AI 提供者** | Cursor / WorkBuddy / Trae / OpenCode Go 改为插件中心 **download-only**（按平台分包）；开发态可本地编译并热重载覆盖 |
 | **云厂商** | 能力工作台（账户 → 能力 → 实例）；八家厂商改为插件中心 **download-only** L2 安装（阿里云 / 腾讯 / 华为 / AWS / Azure / GCP / DigitalOcean / 搬瓦工）；阿里云含安全组删除及 EIP / SLB / RDS / Redis / 磁盘 / DNS |
@@ -219,7 +220,7 @@ P0 已打通本地终端链路（`create_terminal`/`write_terminal`/`resize_term
 
 ### Docker 部署
 
-Docker Web 0.8.72 与桌面 `v0.8.72` 同源发布（跟踪标签 `docker-v0.8.72`），不修改已发布的桌面 `v0.8.57` / `v0.8.58` / `v0.8.59` / `v0.8.60` / `v0.8.61` / `v0.8.62` / `v0.8.63` / `v0.8.64` / `v0.8.65` / `v0.8.66` / `v0.8.67` / `v0.8.68` / `v0.8.69` / `v0.8.70` / `v0.8.71` 标签/资产、`docker-v0.8.57` / `docker-v0.8.58` / `docker-v0.8.59` / `docker-v0.8.60` / `docker-v0.8.61` / `docker-v0.8.62` / `docker-v0.8.63` / `docker-v0.8.64` / `docker-v0.8.65` / `docker-v0.8.66` / `docker-v0.8.67` / `docker-v0.8.68` / `docker-v0.8.69` / `docker-v0.8.70` / `docker-v0.8.71` 或镜像标签 `0.8.57` / `0.8.58` / `0.8.59` / `0.8.60` / `0.8.61` / `0.8.62` / `0.8.63` / `0.8.64` / `0.8.65` / `0.8.66` / `0.8.67` / `0.8.68` / `0.8.69` / `0.8.70` / `0.8.71`。`v0.8.60` 没有桌面安装包。Docker 工作流成功后使用精确镜像版本，也可如下本地构建。旧部署必须轮换 API Key；默认不挂 socket。无头环境没有钥匙串时，主密钥仍是权限 0600 的 fallback 文件，业务凭据在同目录的加密包里：
+Docker Web 0.8.73 与桌面 `v0.8.73` 同源发布（跟踪标签 `docker-v0.8.73`），不修改已发布的桌面 `v0.8.57` / `v0.8.58` / `v0.8.59` / `v0.8.60` / `v0.8.61` / `v0.8.62` / `v0.8.63` / `v0.8.64` / `v0.8.65` / `v0.8.66` / `v0.8.67` / `v0.8.68` / `v0.8.69` / `v0.8.70` / `v0.8.71` / `v0.8.72` 标签/资产、`docker-v0.8.57` / `docker-v0.8.58` / `docker-v0.8.59` / `docker-v0.8.60` / `docker-v0.8.61` / `docker-v0.8.62` / `docker-v0.8.63` / `docker-v0.8.64` / `docker-v0.8.65` / `docker-v0.8.66` / `docker-v0.8.67` / `docker-v0.8.68` / `docker-v0.8.69` / `docker-v0.8.70` / `docker-v0.8.71` / `docker-v0.8.72` 或镜像标签 `0.8.57` / `0.8.58` / `0.8.59` / `0.8.60` / `0.8.61` / `0.8.62` / `0.8.63` / `0.8.64` / `0.8.65` / `0.8.66` / `0.8.67` / `0.8.68` / `0.8.69` / `0.8.70` / `0.8.71` / `0.8.72`。`v0.8.60` 没有桌面安装包。Docker 工作流成功后使用精确镜像版本，也可如下本地构建。旧部署必须轮换 API Key；默认不挂 socket。无头环境没有钥匙串时，主密钥仍是权限 0600 的 fallback 文件，业务凭据在同目录的加密包里：
 
 ```bash
 docker build -f deploy/docker/Dockerfile -t omnipanel-web:local .
@@ -237,6 +238,7 @@ docker run -d --name omnipanel -p 127.0.0.1:8899:8899 \
 ```
 omnipanel/
 ├── src-tauri/           # Tauri 桌面壳层（Rust 命令、插件）
+├── native/              # 下一代 GPUI 原生客户端（并行开发，与 Tauri 共享 crates）
 ├── frontend/            # React / TypeScript UI
 ├── crates/              # 共享 Rust 库
 ├── website/             # 产品官网（GitHub Pages）

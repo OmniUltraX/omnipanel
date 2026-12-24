@@ -227,9 +227,11 @@ function baseTheme(
   | "dirtyNullTagBorder"
   | "headerHeight"
 > {
+  const surface = readColor(style, "--surface", "#161a22");
   return {
     bg: readColor(style, "--bg", "#0f1115"),
-    surface: readColor(style, "--surface", "#161a22"),
+    surface,
+    stripeBg: readColor(style, "--grid-stripe-bg", surface),
     surfaceHover: readColor(style, "--surface-hover", "#1c2230"),
     fg: readColor(style, "--fg", "#ffffff"),
     fg2: readColor(style, "--fg-2", "#ffffff"),
@@ -297,7 +299,7 @@ export function readCanvasGridTheme(
       cellPaddingX: 8,
       cellPaddingY: 6,
       rownumBg: base.bg,
-      rownumStripedBg: base.surface,
+      rownumStripedBg: base.stripeBg,
       selectedBg: finalSelectedBg,
       dragSelectedBg: finalSelectedBg,
       rowSelectedBg: finalRowSelectedBg,
@@ -309,8 +311,8 @@ export function readCanvasGridTheme(
       selectedDirtyDeleteBg: finalSelectedBg,
       relationBg: base.bg,
       relationDisplayBg: base.bg,
-      relationStripedBg: base.surface,
-      relationDisplayStripedBg: base.surface,
+      relationStripedBg: base.stripeBg,
+      relationDisplayStripedBg: base.stripeBg,
       nullTagFg: base.meta,
       nullTagBg: base.surface,
       nullTagBorder: base.border,
@@ -327,7 +329,8 @@ export function readCanvasGridTheme(
     result = {
       ...base,
       rownumBg: probed.rownumBg || base.bg,
-      rownumStripedBg: probed.rownumStripedBg || base.surface,
+      // 斑马纹统一走内容区的透明度档位与更亮的 surface 色
+      rownumStripedBg: base.stripeBg,
       selectedBg: probed.selectedBg,
       dragSelectedBg: probed.dragSelectedBg,
       rowSelectedBg: accentSoft,
@@ -339,8 +342,8 @@ export function readCanvasGridTheme(
       selectedDirtyDeleteBg: probed.selectedDirtyDeleteBg,
       relationBg: probed.relationBg,
       relationDisplayBg: probed.relationDisplayBg,
-      relationStripedBg: probed.relationStripedBg,
-      relationDisplayStripedBg: probed.relationDisplayStripedBg,
+      relationStripedBg: base.stripeBg,
+      relationDisplayStripedBg: base.stripeBg,
       nullTagFg: probed.nullTag.color,
       nullTagBg: probed.nullTag.backgroundColor,
       nullTagBorder: probed.nullTag.borderColor,

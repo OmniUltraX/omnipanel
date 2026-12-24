@@ -164,12 +164,21 @@ export function pickActiveThemePluginId(
 
 const PLUGIN_THEME_ATTR = "data-plugin-theme";
 
-const COLOR_ALIASES: Record<string, string> = {
-  "--accent": "--color-accent",
-  "--accent-hover": "--color-accent-hover",
-  "--accent-active": "--color-accent-active",
-  "--accent-soft": "--color-accent-soft",
-};
+/**
+ * 强调色由设置页统一管理（applyAccentVars），主题包即使声明了这些变量也跳过，
+ * 避免内置 omni.theme.default 的蓝色把用户自定义强调色覆盖回去。
+ */
+const USER_OWNED_ACCENT_VARS = new Set([
+  "--accent",
+  "--accent-hover",
+  "--accent-active",
+  "--accent-soft",
+  "--color-accent",
+  "--color-accent-hover",
+  "--color-accent-active",
+  "--color-accent-soft",
+  "--border-focus",
+]);
 
 function currentScheme(): "light" | "dark" {
   if (typeof document === "undefined") return "dark";
@@ -193,11 +202,10 @@ export function applyPluginThemeToDocument(tokens: AppliedPluginTheme, applyCss:
   root.setAttribute(PLUGIN_THEME_ATTR, "1");
   const vars = tokens.css[currentScheme()];
   for (const key of CSS_VAR_ALLOW) {
+    if (USER_OWNED_ACCENT_VARS.has(key)) continue;
     const value = vars[key];
     if (!value) continue;
     root.style.setProperty(key, value);
-    const alias = COLOR_ALIASES[key];
-    if (alias) root.style.setProperty(alias, value);
   }
 }
 

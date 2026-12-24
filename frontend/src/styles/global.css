@@ -40,7 +40,7 @@
     --color-border-soft: var(--border-soft);
     --color-border-focus: var(--border-focus);
     --font-sans: var(--font-ui);
-    --font-mono: "Maple Mono NF CN", "Berkeley Mono", "IBM Plex Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Liberation Mono", ui-monospace, monospace;
+    --font-mono: var(--font-mono-stack);
     --spacing-sidebar: var(--sidebar-w);
 }
 
@@ -4572,7 +4572,7 @@ body > .cm-tooltip.cm-tooltip-autocomplete {
         background: var(--bg);
         /* Windows 閺嗘澹婃稉?antialiased 娴兼俺顔€缁楁梻鏁鹃崣鎴ｆ珓閿涙稐绻氶幐渚€绮拋銈嗚閺屾挻娲垮〒鍛珰 */
         -webkit-font-smoothing: auto;
-        text-rendering: optimizeLegibility;
+        text-rendering: auto;
     }
 
     a {
@@ -5290,12 +5290,28 @@ body > .cm-tooltip.cm-tooltip-autocomplete {
     align-self: stretch;
     height: 100%;
     padding: 0;
-    margin: 0;
+    /* 右侧留 4px 空隙：激活标签的白色高亮与下划线不贴到下一个标签 */
+    margin: 0 4px 0 0;
     width: max-content;
     max-width: 220px;
     min-width: 0;
     box-sizing: border-box;
     flex: 0 0 auto;
+}
+
+/* 去掉 Dockview 标签之间的 1px 竖向分隔线（在透明标签栏上会变成突兀白线） */
+.dockable-workspace .dv-tabs-container > .dv-tab::before {
+    content: none !important;
+    display: none !important;
+}
+
+/* 去掉 Dockview 在标签聚焦 / 拖拽残影上绘制的 1px 内描边（--dv-tab-divider-color 取 --bg 时是一圈白线） */
+.dockable-workspace .dv-tabs-container > .dv-tab:focus::after,
+.dockable-workspace .dv-tabs-container > .dv-tab:focus-within::after,
+.dv-tab-ghost-drag::after {
+    content: none !important;
+    display: none !important;
+    outline: none !important;
 }
 
 .dockable-workspace.dock-header-top .dv-tab > .dv-react-part,
@@ -5366,8 +5382,8 @@ body > .cm-tooltip.cm-tooltip-autocomplete {
     display: grid;
     place-items: center;
     border-radius: var(--r-sm);
-    background: var(--bg);
-    color: inherit;
+    background: transparent;
+    color: var(--muted);
     font: inherit;
     line-height: 0;
     cursor: pointer;
@@ -5380,7 +5396,7 @@ body > .cm-tooltip.cm-tooltip-autocomplete {
 .dockable-workspace .dv-default-tab .dv-default-tab-action svg {
     width: 14px;
     height: 14px;
-    opacity: 0.7;
+    opacity: 0.9;
 }
 
 .dockable-workspace .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-action,
@@ -5390,13 +5406,15 @@ body > .cm-tooltip.cm-tooltip-autocomplete {
     visibility: visible;
     opacity: 1;
     pointer-events: auto;
-    background: var(--bg);
+    background: transparent;
+    color: var(--muted);
 }
 
 .dockable-workspace .dv-tab .dv-default-tab .dv-default-tab-action:hover,
 .dockable-workspace .dv-tab .dv-default-tab .dv-default-tab-action:focus-visible {
     opacity: 1;
-    background: var(--surface-hover);
+    background: color-mix(in srgb, var(--fg) 10%, transparent);
+    color: var(--fg);
     outline: none;
 }
 
@@ -21373,6 +21391,22 @@ button.omni-btn-tool[aria-pressed="true"] {
         width: 28px !important;
         height: 28px !important;
         min-width: 28px !important;
+    }
+
+    /* 弹窗右上角关闭按钮贴边：撑满标题栏高度并贴到圆角内沿 */
+    .modal-dialog:not(.space-claim-dialog) .modal-header:has(> .workbench-panel-header-action-btn:last-child) {
+        padding-right: 0;
+    }
+
+    .modal-dialog:not(.space-claim-dialog) .modal-header > .workbench-panel-header-action-btn[data-variant="icon"]:last-child,
+    .modal-dialog:not(.space-claim-dialog) .modal-header > .workbench-panel-header-action-btn[data-size^="icon"]:last-child {
+        align-self: stretch;
+        width: 40px !important;
+        min-width: 40px !important;
+        height: auto !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        border-top-right-radius: calc(var(--r-lg) - 1px) !important;
     }
 
     .modal-body {

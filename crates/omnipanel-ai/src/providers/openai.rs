@@ -367,18 +367,21 @@ impl AiProvider for OpenAiProvider {
         }
 
         let stream = resp.bytes_stream();
-        let buffer = Arc::new(Mutex::new(String::new()));
+        let buffer = Arc::new(Mutex::new(Vec::<u8>::new()));
         let flush_buffer = buffer.clone();
         let event_stream = stream
             .flat_map(move |chunk| {
                 let events = match chunk {
                     Ok(bytes) => {
                         let mut buf = buffer.lock().unwrap();
-                        buf.push_str(&String::from_utf8_lossy(&bytes));
+                        buf.extend_from_slice(&bytes);
                         let mut events = Vec::new();
-                        // 逐个完整行（含换行符）取出解析，最后不完整的一行留在 buffer 里。
-                        while let Some(pos) = buf.find('\n') {
-                            let line: String = buf.drain(..=pos).collect();
+                        // 按字节缓冲，凑齐完整行（含换行符）后再做 UTF-8 解码：
+                        // 多字节字符（中文/emoji）可能被网络分包截断，逐包 lossy 解码会损坏文本。
+                        while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                            let line =
+                                String::from_utf8_lossy(&buf.drain(..=pos).collect::<Vec<_>>())
+                                    .into_owned();
                             parse_sse_line(line.trim(), &mut events);
                         }
                         events
@@ -397,7 +400,8 @@ impl AiProvider for OpenAiProvider {
                 })
                 .flat_map(|leftover| {
                     let mut events = Vec::new();
-                    let trimmed = leftover.trim();
+                    let text = String::from_utf8_lossy(&leftover);
+                    let trimmed = text.trim();
                     if !trimmed.is_empty() {
                         parse_sse_line(trimmed, &mut events);
                     }

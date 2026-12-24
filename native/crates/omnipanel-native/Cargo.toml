@@ -1,0 +1,26 @@
+[package]
+name = "omnipanel-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Minimal native GPUI shell for the OmniPanel MVP."
+
+[dependencies]
+omnipanel-app-core = { path = "../omnipanel-app-core" }
+omnipanel-ui = { path = "../omnipanel-ui" }
+omnipanel-mod-terminal = { path = "../modules/omnipanel-mod-terminal" }
+gpui-kit = { version = "=1.0.0", default-features = true }
+raw-window-handle = "0.6"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+# Mock-platform GPUI layout/prepaint/paint tests: never opens a desktop window.
+gpui-test = { package = "gpui", version = "=0.3.0", features = ["test-support"] }
+
+tempfile = "3"
+
+# Real installed-font text shaping in offscreen settings tests, no desktop/GPU.
+gpui-text = { package = "gpui_renderer_wgpu", version = "=0.3.0", default-features = false }

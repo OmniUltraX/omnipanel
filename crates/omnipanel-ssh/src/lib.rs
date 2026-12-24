@@ -761,18 +761,59 @@ where
         .with_cause(last_err.unwrap_or_else(|| "未知错误".into())))
 }
 
-/// 接受任意服务器公钥的 handler（MVP；后续应接入 known_hosts 校验）。
-struct Client;
+/// 主机公钥校验 handler：`expected_sha256` 为显式指纹 pin；`observed` 用于只握手
+/// 不认证的探测（probe）。两者皆空时沿用上游行为（接受服务器公钥），
+/// 供旧 fixture / 连接池等非生产入口使用。
+#[derive(Default)]
+struct Client {
+    expected_sha256: Option<String>,
+    observed: Option<Arc<std::sync::Mutex<Option<String>>>>,
+}
 
 impl client::Handler for Client {
     type Error = russh::Error;
 
     async fn check_server_key(
         &mut self,
-        _server_public_key: &ssh_key::PublicKey,
+        server_public_key: &ssh_key::PublicKey,
     ) -> Result<bool, Self::Error> {
-        Ok(true)
+        let fingerprint = server_public_key
+            .fingerprint(ssh_key::HashAlg::Sha256)
+            .to_string();
+        if let Some(observed) = &self.observed {
+            *observed.lock().unwrap() = Some(fingerprint);
+            return Ok(false); // probe never authenticates or accepts the key
+        }
+        Ok(self.expected_sha256.as_ref().is_none_or(|pin| *pin == fingerprint))
     }
+}
+
+/// Official 0.8.70: disable Nagle on SSH client sockets so interactive
+/// small packets are not delayed waiting for ACK. Keepalive matches the
+/// existing 30s / 1h inactivity settings.
+pub fn interactive_client_config() -> client::Config {
+    client::Config {
+        inactivity_timeout: Some(Duration::from_secs(3600)),
+        // 每 30s 发送 keepalive，防止 NAT / 防火墙 / 服务器空闲超时断连。
+        // 连续 3 次未收到回复则判定连接已死（russh 默认 keepalive_max = 3）。
+        keepalive_interval: Some(Duration::from_secs(30)),
+        // 禁用 Nagle：交互式 SSH 小包多，Nagle + 延迟 ACK 会把每次回显拖慢几百毫秒。
+        nodelay: true,
+        ..Default::default()
+    }
+}
+
+/// 显式主机公钥探测：只做握手，任何时候都在认证前拒绝该公钥；返回 SHA256 指纹。
+pub async fn probe_host_key(host: &str, port: u16) -> OmniResult<String> {
+    let observed = Arc::new(std::sync::Mutex::new(None));
+    let handler = Client {
+        expected_sha256: None,
+        observed: Some(observed.clone()),
+    };
+    let cfg = Arc::new(client::Config::default());
+    let _ = client::connect(cfg, (host, port), handler).await;
+    let value = observed.lock().unwrap().clone();
+    value.ok_or_else(|| OmniError::new(ErrorCode::Connection, "SSH 握手失败，未取得主机公钥"))
 }
 
 /// 发给 shell I/O 任务的消息。
@@ -809,18 +850,39 @@ impl SshSession {
         rows: u16,
         sink: SshSink,
     ) -> OmniResult<Self> {
-        let client_config = Arc::new(client::Config {
-            inactivity_timeout: Some(Duration::from_secs(3600)),
-            // 每 30s 发送 keepalive，防止 NAT / 防火墙 / 服务器空闲超时断连。
-            // 连续 3 次未收到回复则判定连接已死（russh 默认 keepalive_max = 3）。
-            // 禁用 Nagle：交互式 SSH 小包多，Nagle + 延迟 ACK 会把每次回显拖慢几百毫秒。
-            nodelay: true,
-            keepalive_interval: Some(Duration::from_secs(30)),
-            ..Default::default()
-        });
+        Self::connect_checked(config, cols, rows, sink, None).await
+    }
+
+    /// 生产入口（native）：在实际认证的传输上直接校验主机公钥 SHA256 指纹，
+    /// 而不是“先探测再重连”的 TOCTOU 模式。
+    pub async fn connect_verified(
+        config: SshConfig,
+        cols: u16,
+        rows: u16,
+        sink: SshSink,
+        sha256: String,
+    ) -> OmniResult<Self> {
+        Self::connect_checked(config, cols, rows, sink, Some(sha256)).await
+    }
+
+    async fn connect_checked(
+        config: SshConfig,
+        cols: u16,
+        rows: u16,
+        sink: SshSink,
+        pin: Option<String>,
+    ) -> OmniResult<Self> {
+        let client_config = Arc::new(interactive_client_config());
 
         let (dial_host, dial_port) = dial_endpoint(&config);
-        let mut session = client::connect(client_config, (dial_host.as_str(), dial_port), Client)
+        let mut session = client::connect(
+            client_config,
+            (dial_host.as_str(), dial_port),
+            Client {
+                expected_sha256: pin,
+                observed: None,
+            },
+        )
             .await
             .map_err(|e| {
                 OmniError::new(ErrorCode::Connection, "SSH 连接失败").with_cause(e.to_string())
@@ -920,17 +982,14 @@ impl SshSession {
     /// 建立连接并认证，但不请求 PTY/shell。
     /// 适用于连接池、监控等只需 exec_command 的场景。
     pub async fn connect_no_shell(config: SshConfig) -> OmniResult<Self> {
-        let client_config = Arc::new(client::Config {
-            inactivity_timeout: Some(Duration::from_secs(3600)),
-            // 每 30s 发送 keepalive，防止 NAT / 防火墙 / 服务器空闲超时断连。
-            // 禁用 Nagle：交互式 SSH 小包多，Nagle + 延迟 ACK 会把每次回显拖慢几百毫秒。
-            nodelay: true,
-            keepalive_interval: Some(Duration::from_secs(30)),
-            ..Default::default()
-        });
+        let client_config = Arc::new(interactive_client_config());
 
         let (dial_host, dial_port) = dial_endpoint(&config);
-        let mut session = client::connect(client_config, (dial_host.as_str(), dial_port), Client)
+        let mut session = client::connect(
+            client_config,
+            (dial_host.as_str(), dial_port),
+            Client::default(),
+        )
             .await
             .map_err(|e| {
                 OmniError::new(ErrorCode::Connection, "SSH 连接失败").with_cause(e.to_string())

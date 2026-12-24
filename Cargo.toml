@@ -42,10 +42,15 @@ members = [
     "crates/omnipanel-presence",
     "crates/omnipanel-knowledge-source",
     "crates/tag-cleanup-tool",
+    # 下一代 GPUI 原生客户端（与 Tauri 版共享上方 crates/* 领域内核）
+    "native/crates/omnipanel-app-core",
+    "native/crates/omnipanel-ui",
+    "native/crates/modules/omnipanel-mod-terminal",
+    "native/crates/omnipanel-native",
 ]
 
 [workspace.package]
-version = "0.8.72"
+version = "0.8.73"
 edition = "2024"
 license = "MIT"
 
@@ -138,3 +143,12 @@ ts_derp = { path = "crates/ts_derp-patch" }
 # 会话轮换时每个来包都会重开一个新握手并覆盖在途状态，轮换永远完不成，
 # 会话 180 秒后过期断流；补上与发送路径一致的 in-flight 保护。
 ts_tunnel = { path = "crates/ts_tunnel-patch" }
+
+# ── native（GPUI 原生端）本地补丁 ────────────────────────────────────────
+# gpui-macros 0.3.0 在 derive_inspector_reflection 里用了 nightly-only 的
+# `str::trim_prefix`；改为 stable 1.99.1 可编译的 `strip_prefix` 等价写法。
+gpui-macros = { path = "native/crates/patches/gpui-macros-0.3.0" }
+# gpui-pre-macros 0.3.16（gpui-kit 1.0 以 gpui_macros 重导出）同样的 trim_prefix 修复。
+gpui-pre-macros = { path = "native/crates/patches/gpui-pre-macros-0.3.16" }
+# gpui 0.3.0 的 app.rs 用了 nightly-only 的 std::mem::DropGuard；用本地 DropGuard 替代。
+gpui = { path = "native/crates/patches/gpui-0.3.0" }

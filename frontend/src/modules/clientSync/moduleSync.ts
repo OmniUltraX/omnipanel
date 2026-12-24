@@ -35,8 +35,8 @@ export function cancelClientModuleSync(): void {
 }
 
 async function pushModulesOnce(teamId: number | null): Promise<void> {
-  await withSpaceSyncTask("push", async () => {
-    const token = useAuthStore.getState().token?.trim() ?? "";
+  const token = useAuthStore.getState().token?.trim() ?? "";
+  const syncOnce = async (): Promise<void> => {
     const payload = await collectModulesSyncPayload();
     const report = await unwrapCommand(
       commands.localSpaceSync({
@@ -57,6 +57,16 @@ async function pushModulesOnce(teamId: number | null): Promise<void> {
       const { noticeSpaceSync } = await import("./spaceClaim");
       await noticeSpaceSync(report);
     }
+  };
+
+  // 未登录时 local_space_sync 只重写本机检出与索引，没有上传，不挂「同步 · 推送」后台任务。
+  if (!token) {
+    await syncOnce();
+    return;
+  }
+
+  await withSpaceSyncTask("push", async () => {
+    await syncOnce();
     noteSpaceSyncFinished();
     const { useSpaceConflictStore } = await import("../../stores/spaceConflictStore");
     void useSpaceConflictStore.getState().refresh();

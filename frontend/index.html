@@ -4,52 +4,121 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/logo/omni.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="format-detection" content="telephone=no, email=no, address=no" />
     <title>OmniPanel</title>
     <script>
-      // 尽早（CSS 加载前）从 localStorage 读取主题并设置 data-theme，
-      // 避免浅色主题下页面加载瞬间闪烁深色背景
+      // 尽早（CSS 加载前）应用已持久化的外观，避免首帧闪烁。
       (function () {
         try {
+          var root = document.documentElement;
           var raw = localStorage.getItem("omnipanel-settings");
-          var theme = "system";
+          var s = null;
           if (raw) {
             var parsed = JSON.parse(raw);
-            if (parsed && parsed.state && parsed.state.theme) {
-              theme = parsed.state.theme;
-            }
+            if (parsed && parsed.state) s = parsed.state;
           }
+          s = s || {};
+          var theme = s.theme || "system";
           var resolved =
             theme === "light" || theme === "dark"
               ? theme
               : window.matchMedia("(prefers-color-scheme: light)").matches
                 ? "light"
                 : "dark";
-          document.documentElement.setAttribute("data-theme", resolved);
+          root.setAttribute("data-theme", resolved);
+          root.style.colorScheme = resolved;
+
+          if (s.sidebarPosition === "right") root.setAttribute("data-sidebar-position", "right");
+          if (s.motionLevel === "reduced" || s.motionLevel === "off") {
+            root.setAttribute("data-motion", s.motionLevel);
+          }
+          if (s.reduceMotion === true && !s.motionLevel) root.setAttribute("data-motion", "reduced");
+
+          // 细粒度密度：与 settingsStore/appearanceApply 相同的计算规则
+          var clamp = function (v, min, max, step, def) {
+            var n = typeof v === "number" && isFinite(v) ? v : def;
+            n = Math.round(n / step) * step;
+            n = Math.min(max, Math.max(min, n));
+            return Math.round(n * 1000) / 1000;
+          };
+          var presets = {
+            compact: { scale: 0.88, regions: { nav: 0.95, control: 0.9, row: 0.9, panel: 0.9 } },
+            standard: { scale: 1, regions: { nav: 1, control: 1, row: 1, panel: 1 } },
+            comfortable: { scale: 1.1, regions: { nav: 1.05, control: 1.05, row: 1.1, panel: 1.05 } },
+          };
+          var preset = presets[s.uiDensity] || null;
+          var scale = clamp(s.densityScale, 0.8, 1.2, 0.02, preset ? preset.scale : 1);
+          var rr = s.densityRegions || (preset ? preset.regions : { nav: 1, control: 1, row: 1, panel: 1 });
+          var nav = clamp(rr.nav, 0.85, 1.15, 0.05, 1);
+          var control = clamp(rr.control, 0.85, 1.15, 0.05, 1);
+          var row = clamp(rr.row, 0.85, 1.15, 0.05, 1);
+          var panel = clamp(rr.panel, 0.85, 1.15, 0.05, 1);
+          var f = function (v) { return String(Math.round(scale * v * 1000) / 1000); };
+          root.style.setProperty("--density-scale", f(1));
+          root.style.setProperty("--density-nav", f(nav));
+          root.style.setProperty("--density-control", f(control));
+          root.style.setProperty("--density-row", f(row));
+          root.style.setProperty("--density-panel", f(panel));
+
+          // 强调色（预设或自定义）
+          var accentHex = null;
+          if (s.accentColor === "custom" && typeof s.customAccentHex === "string") {
+            accentHex = s.customAccentHex;
+          } else if (typeof s.accentColor === "string") {
+            var palette = {
+              blue: "#007aff", green: "#30d158", orange: "#ff9f0a", red: "#ff3b30",
+              purple: "#bf5af2", teal: "#30b0c7", pink: "#ff375f", amber: "#ffcc00",
+            };
+            accentHex = palette[s.accentColor] || null;
+          }
+          if (accentHex && /^#[0-9a-fA-F]{6}$/.test(accentHex)) {
+            root.style.setProperty("--accent", accentHex);
+            root.setAttribute("data-accent", s.accentColor);
+          }
+
+          if (typeof s.windowMaterialOpacity === "number") {
+            var alpha = Math.min(100, Math.max(50, Math.round(s.windowMaterialOpacity)));
+            root.style.setProperty("--material-alpha", alpha + "%");
+          }
+          if (typeof s.uiFontSize === "number") {
+            root.style.setProperty("--font-size", Math.min(15, Math.max(12, Math.round(s.uiFontSize))) + "px");
+          }
         } catch (e) {
-          /* 读取失败时保持默认暗色 */
+          /* 读取失败时保持默认 */
         }
       })();
     </script>
     <style>
-      /* 仅同色底，真正启动 UI 只由 React SplashScreen 负责，避免双套样式 */
-      html, body {
+      /* 仅底色占位，真正启动 UI 只由 React SplashScreen 负责，避免双套样式。
+         透明窗口下 html 必须透明；body 与 boot-splash 用实色变量兜底，材质生效后由 tokens 接管。 */
+      html {
         margin: 0;
         height: 100%;
-        background: #201d1d;
+        background: transparent;
       }
-      html[data-theme="light"],
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg-solid, #201d1d);
+      }
       html[data-theme="light"] body {
-        background: #f5f5f7;
+        background: var(--bg-solid, #f5f5f7);
       }
       #boot-splash {
         position: fixed;
         inset: 0;
         z-index: 99999;
-        background: #201d1d;
+        background: var(--bg-deeper-solid, #1a1717);
       }
+      /* 明亮主题：样式表/React 尚未就绪时也必须用浅色兜底，避免刷新出现黑屏闪烁 */
       html[data-theme="light"] #boot-splash {
-        background: #f5f5f7;
+        background: var(--bg-deeper-solid, #e8e8ed);
+      }
+      @media (prefers-color-scheme: light) {
+        html:not([data-theme]) #boot-splash {
+          background: #e8e8ed;
+        }
       }
     </style>
   </head>

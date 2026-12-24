@@ -21,8 +21,8 @@ export function setClientConversationSyncSuppressed(value: boolean): void {
 export function cancelClientConversationSync(): void {}
 
 async function pushConversationsOnce(teamId: number | null): Promise<void> {
-  await withSpaceSyncTask("push", async () => {
-    const token = useAuthStore.getState().token?.trim() ?? "";
+  const token = useAuthStore.getState().token?.trim() ?? "";
+  const syncOnce = async (): Promise<void> => {
     const payload = await collectModulesSyncPayload();
     const report = await unwrapCommand(
       commands.localSpaceSync({
@@ -43,7 +43,15 @@ async function pushConversationsOnce(teamId: number | null): Promise<void> {
       const { noticeSpaceSync } = await import("./spaceClaim");
       await noticeSpaceSync(report);
     }
-  }, () => "本机变更已同步");
+  };
+
+  // 未登录只重建本机检出，没有上传，不显示同步任务。
+  if (!token) {
+    await syncOnce();
+    return;
+  }
+
+  await withSpaceSyncTask("push", syncOnce, () => "本机变更已同步");
 }
 
 /**

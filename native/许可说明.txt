@@ -1,0 +1,18 @@
+OmniPanel Native MVP — 许可与实验状态说明
+========================================
+
+本目录（或发行用 tar.gz）是 Linux 本机实验版，不是正式发布包，也不承诺
+在任意发行版、任意桌面环境可运行。禁止把它当作已发布产品再分发或打 tag。
+
+本工作副本中新写的壳与门面代码按工作区声明使用 MIT License。
+第三方依赖保持各自原许可证，主要包括但不限于：
+
+  - gpui-kit 0.9.1 及 GPUI 相关 crate：Apache-2.0
+  - alacritty_terminal 0.26.0：Apache-2.0
+  - russh / rusqlite 等：见各自 crates.io / 源码头中的许可证
+
+本包只附带运行所需的二进制、启动脚本、README 和本说明，不附带完整依赖源码。
+使用时不得连接生产系统；默认只启动本机 127.0.0.1 SSH 夹具和本地 SQLite 夹具。
+数据目录为 $OMNIPANEL_NATIVE_HOME 或 ~/.omnipd-native，与官方 ~/.omnipd 隔离。
+
+官方产品图标与侧栏 SVG 路径复制自 OmniPanel 前端/src-tauri（MIT），详见 crates/omnipanel-native/assets/LICENSE-ASSETS.txt。

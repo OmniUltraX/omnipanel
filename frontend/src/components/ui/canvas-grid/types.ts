@@ -35,6 +35,8 @@ export type CanvasCellDrawModel = {
 export type CanvasGridThemeTokens = {
   bg: string;
   surface: string;
+  /** 斑马纹行背景（材质模式下与内容区保持同一档透明度） */
+  stripeBg: string;
   surfaceHover: string;
   fg: string;
   fg2: string;
